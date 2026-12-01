@@ -1,0 +1,35 @@
+#![forbid(unsafe_code)]
+
+pub mod action_execution;
+pub mod action_panel;
+pub mod approximate_matching;
+pub mod arithmetic;
+pub mod calculation_presentation;
+pub mod calculator;
+pub mod clipboard;
+pub mod clipboard_presentation;
+pub mod command_hold;
+pub mod command_hotkey_execution;
+pub mod command_hotkeys;
+pub mod content_digest;
+pub mod default_launcher;
+pub mod emoji;
+pub mod event_encoding;
+pub mod frecency;
+pub mod json_document;
+pub mod launcher_catalog;
+pub mod launcher_navigation;
+pub mod launcher_reducer;
+pub mod launcher_state;
+pub mod list_sections;
+pub mod markup_text;
+pub mod number_format;
+pub mod number_words;
+pub mod ranking;
+pub mod render_request;
+pub mod setup_checklist;
+pub mod system_usage_prior;
+pub mod text_matching;
+pub mod view_state;
+pub mod view_state_decoding;
+pub mod view_state_encoding;

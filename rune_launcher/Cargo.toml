@@ -1,0 +1,42 @@
+[package]
+name = "rune_launcher"
+version = "0.1.0-beta.1"
+edition = "2024"
+publish = false
+license = "MIT"
+repository = "https://github.com/sehyunc/runecast"
+description = "Runecast, an offline keyboard launcher for macOS drawn with Rune."
+
+[[bin]]
+name = "rune_launcher"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+launcher_core = { path = "../launcher_core" }
+objc2 = "0.6"
+
+[dependencies.objc2-app-kit]
+version = "0.3"
+default-features = false
+features = ["std", "NSApplication", "NSEvent", "NSPasteboard", "NSResponder",
+    "NSRunningApplication", "NSScreen", "NSWindow", "NSWorkspace"]
+
+[dependencies.objc2-foundation]
+version = "0.3"
+default-features = false
+features = ["std", "NSArray", "NSBundle", "NSData", "NSDate", "NSError", "NSFileManager",
+    "NSGeometry", "NSMetadata", "NSString", "NSURL", "NSValue"]
+
+[dependencies.rune]
+git = "https://github.com/anomalyco/rune"
+rev = "c8424ac797a2a7097a3530607c9ecadef37deec6"
+default-features = false
+features = ["accessibility", "embedded-fonts", "metal-backend", "png"]
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
