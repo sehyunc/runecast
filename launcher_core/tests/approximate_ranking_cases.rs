@@ -305,8 +305,14 @@ fn frecency_never_lifts_a_typo_match_above_an_exact_match() {
 #[test]
 fn unrelated_queries_still_match_nothing() {
     let catalog = synthetic_catalog(&["Safari", "Shortcuts", "Terminal"]);
-    assert!(ranked_titles(&catalog, "zqxjv", &UsageTable::new()).is_empty());
-    assert!(ranked_titles(&catalog, "xyz", &UsageTable::new()).is_empty());
+    assert_eq!(
+        ranked_titles(&catalog, "zqxjv", &UsageTable::new()),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ranked_titles(&catalog, "xyz", &UsageTable::new()),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

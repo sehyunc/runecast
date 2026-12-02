@@ -159,8 +159,7 @@ impl Session {
         self.view_state()
             .rows
             .first()
-            .map(|row| row.title.clone())
-            .unwrap_or_default()
+            .map_or_else(String::new, |row| row.title.clone())
     }
 }
 
