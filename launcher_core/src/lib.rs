@@ -14,7 +14,6 @@ pub mod command_hotkeys;
 pub mod content_digest;
 pub mod default_launcher;
 pub mod emoji;
-pub mod event_encoding;
 pub mod frecency;
 pub mod json_document;
 pub mod launcher_catalog;

@@ -2,6 +2,14 @@ pub const ONE_EDIT_QUERY_LENGTH_MIN: usize = 4;
 pub const TWO_EDIT_QUERY_LENGTH_MIN: usize = 8;
 pub const COMPARED_LENGTH_MAX: usize = 64;
 pub const SCATTERED_WORD_COUNT_MAX: usize = 8;
+const _: () = assert!(
+    ONE_EDIT_QUERY_LENGTH_MIN < TWO_EDIT_QUERY_LENGTH_MIN,
+    "a longer query tolerates more edits"
+);
+const _: () = assert!(
+    TWO_EDIT_QUERY_LENGTH_MIN <= COMPARED_LENGTH_MAX,
+    "a compared query can tolerate two edits"
+);
 
 #[must_use]
 pub fn edit_allowance(query_length: usize) -> usize {
@@ -80,10 +88,12 @@ pub fn tolerated_prefix_edits(query: &[char], word: &[char]) -> Option<usize> {
         tolerated.is_none_or(|edits| edits <= 2),
         "at most two edits are tolerated"
     );
-    assert!(
-        tolerated.is_none() || query.len() >= ONE_EDIT_QUERY_LENGTH_MIN,
-        "only long queries tolerate edits"
-    );
+    if tolerated.is_some() {
+        assert!(
+            query.len() >= ONE_EDIT_QUERY_LENGTH_MIN,
+            "only long queries tolerate edits"
+        );
+    }
     tolerated
 }
 
@@ -113,10 +123,12 @@ pub fn word_prefix_sequence(query: &[char], words: &[Vec<char>]) -> bool {
     }
     let complete = reachable[query.len()].iter().any(|&state| state);
     assert!(reachable[0][0], "the empty prefix is reachable");
-    assert!(
-        !complete || query.len() <= words.iter().map(Vec::len).sum::<usize>(),
-        "the words cover the query"
-    );
+    if complete {
+        assert!(
+            query.len() <= words.iter().map(Vec::len).sum::<usize>(),
+            "the words cover the query"
+        );
+    }
     complete
 }
 

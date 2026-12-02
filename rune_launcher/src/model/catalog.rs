@@ -10,10 +10,9 @@ pub const INTERNAL_NAME_SUFFIXES: [&str; 4] = ["Extension", "Preferences", "Sett
 #[must_use]
 pub fn declares_settings_extension(information_text: &str) -> bool {
     let declared = information_text.contains(SETTINGS_EXTENSION_POINT_ENTRY);
-    assert!(
-        !declared || !information_text.is_empty(),
-        "a declaration has text"
-    );
+    if declared {
+        assert!(!information_text.is_empty(), "a declaration has text");
+    }
     assert!(
         SETTINGS_EXTENSION_POINT_ENTRY.starts_with("<string>"),
         "the entry is a value"
@@ -52,10 +51,9 @@ pub fn settings_pane_url(bundle_identifier: &str) -> Option<String> {
             .is_none_or(|text| text.starts_with(SETTINGS_URL_PREFIX)),
         "a scheme"
     );
-    assert!(
-        url.is_none() || usable,
-        "only a plain identifier forms a URL"
-    );
+    if url.is_some() {
+        assert!(usable, "only a plain identifier forms a URL");
+    }
     url
 }
 
@@ -114,7 +112,9 @@ pub fn information_window_script(path: &str) -> String {
 
 fn usable_title(title: &str) -> bool {
     let usable = !title.trim().is_empty() && !title.contains(['\t', '\n', '/']);
-    assert!(!usable || !title.is_empty(), "a usable title has text");
+    if usable {
+        assert!(!title.is_empty(), "a usable title has text");
+    }
     usable
 }
 

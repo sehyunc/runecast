@@ -1,4 +1,5 @@
 use crate::launcher_navigation::GridDirection;
+use crate::launcher_state::{EMOJI_RESULT_LIMIT, ROOT_RESULT_LIMIT};
 
 pub const SUGGESTIONS_TITLE: &str = "Suggestions";
 pub const COMMANDS_TITLE: &str = "Commands";
@@ -7,6 +8,18 @@ pub const FREQUENTLY_USED_TITLE: &str = "Frequently Used";
 pub const SUGGESTION_ROW_COUNT: usize = 5;
 pub const FREQUENT_EMOJI_COUNT_MAX: usize = 16;
 pub const EMOJI_SEARCH_RESULT_LIMIT: usize = 200;
+const _: () = assert!(
+    SUGGESTION_ROW_COUNT <= ROOT_RESULT_LIMIT,
+    "the suggestions fit the root list"
+);
+const _: () = assert!(
+    FREQUENT_EMOJI_COUNT_MAX <= EMOJI_RESULT_LIMIT,
+    "the frequent emoji fit the emoji list"
+);
+const _: () = assert!(
+    EMOJI_SEARCH_RESULT_LIMIT <= EMOJI_RESULT_LIMIT,
+    "the shown emoji results are a part of the searched results"
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RowSection {
@@ -41,10 +54,12 @@ impl RowSection {
     #[must_use]
     pub fn counted(mut self, item_count: usize, count_is_lower_bound: bool) -> RowSection {
         assert!(item_count >= 1, "a counted section holds an item");
-        assert!(
-            !count_is_lower_bound || item_count == self.row_count,
-            "a bound counts the shown rows"
-        );
+        if count_is_lower_bound {
+            assert!(
+                item_count == self.row_count,
+                "a bound counts the shown rows"
+            );
+        }
         self.item_count = Some(item_count);
         self.count_is_lower_bound = count_is_lower_bound;
         self
@@ -84,10 +99,9 @@ pub fn sections_are_contiguous(sections: &[RowSection], row_count: usize) -> boo
         !contiguous || sections.is_empty() || row_count > 0,
         "sections hold rows"
     );
-    assert!(
-        !contiguous || sections.len() <= row_count,
-        "each section holds a row"
-    );
+    if contiguous {
+        assert!(sections.len() <= row_count, "each section holds a row");
+    }
     contiguous
 }
 

@@ -20,6 +20,9 @@ use rune::{
 use rune_launcher::model::emoji_selection::{
     SELECTION_BORDER_WIDTH, SELECTION_INNER_LINE_WIDTH, emoji_selection_colors, rgb_code,
 };
+use rune_launcher::model::list_accessibility::{
+    LISTBOX_ROLE, OPTION_ROLE, active_option_key, root_option_key,
+};
 use rune_launcher::model::panel_geometry::{RowExtent, emoji_visible_row_count, list_height};
 use rune_launcher::model::query_typography::uses_case_forms;
 use std::rc::Rc;
@@ -37,7 +40,11 @@ pub const LIST_FADE_TOP: f32 = 403.5;
 pub const LIST_FADE_KNEE: f32 = 444.0;
 pub const LIST_FADE_KNEE_OPACITY: f32 = 0.866;
 const _: () = assert!(
-    LIST_FADE_TOP < LIST_FADE_KNEE && LIST_FADE_KNEE < PANEL_HEIGHT,
+    LIST_FADE_TOP < LIST_FADE_KNEE,
+    "the fade bends inside the panel"
+);
+const _: () = assert!(
+    LIST_FADE_KNEE < PANEL_HEIGHT,
     "the fade bends inside the panel"
 );
 pub const RUNNING_DOT_SIDE: f32 = 3.0;
@@ -177,7 +184,8 @@ fn linear_channel(encoded: f32) -> f32 {
 
 pub fn gray(white: f32, alpha: f32) -> Color {
     assert!((0.0..=1.0).contains(&white), "a gray level is a fraction");
-    assert!(alpha > 0.0 && alpha <= 1.0, "a color has a visible alpha");
+    assert!(alpha > 0.0, "a color has a visible alpha");
+    assert!(alpha <= 1.0, "a color has a visible alpha");
     let linear = linear_channel(white);
     Color {
         r: linear,
@@ -425,6 +433,7 @@ fn search_band(shell: &LauncherShell, palette: &PanelPalette) -> El {
     let field = text_input(&shell.edit, field_font)
         .key(QUERY_FIELD_KEY)
         .label("Search")
+        .active_descendant(active_option_key(projection))
         .single_line()
         .grow(1.0)
         .color(palette.primary_text)
@@ -434,9 +443,7 @@ fn search_band(shell: &LauncherShell, palette: &PanelPalette) -> El {
             shell.handle_key(event, tx)
         })
         .caret(
-            palette
-                .primary_text
-                .alpha(shell.presentation_timers.caret.opacity),
+            palette.primary_text,
             palette.primary_text.alpha(SELECTION_TINT_OPACITY),
         )
         .on_input_change(|shell: &mut LauncherShell, tx: &mut Tx| shell.query_changed(tx))
@@ -609,7 +616,9 @@ fn entry_row(
         icon
     };
     let element = row()
-        .role("button")
+        .key(root_option_key(&shell.view_state, row_index))
+        .role(OPTION_ROLE)
+        .focus_selected(selected)
         .label(item.title.clone())
         .w_full()
         .h(ROW_HEIGHT)
@@ -853,11 +862,17 @@ fn calculation_columns(card: &CalculationCard, palette: &PanelPalette) -> Vec<El
     columns
 }
 
-fn calculation_row(card: &CalculationCard, row_index: usize, palette: &PanelPalette) -> El {
+fn calculation_row(
+    shell: &LauncherShell,
+    card: &CalculationCard,
+    row_index: usize,
+    palette: &PanelPalette,
+) -> El {
     let card_bottom = CALCULATION_CARD_HEIGHT - CALCULATION_DIVIDER_GAP_BOTTOM;
     let element = col()
-        .key(format!("root_row_{row_index}"))
-        .role("button")
+        .key(root_option_key(&shell.view_state, row_index))
+        .role(OPTION_ROLE)
+        .focus_selected(shell.view_state.selection == Some(row_index))
         .label(format!("{} = {}", card.answer_text, card.answer_label))
         .w_full()
         .h(CALCULATION_ROW_HEIGHT)
@@ -888,7 +903,13 @@ fn calculation_row(card: &CalculationCard, row_index: usize, palette: &PanelPale
 }
 
 fn root_list(shell: &LauncherShell, palette: &PanelPalette) -> El {
-    let mut list = col().key("root_list").w_full().px(8.0).pb(FOOTER_CLEARANCE);
+    let mut list = col()
+        .key("root_list")
+        .role(LISTBOX_ROLE)
+        .label("Results")
+        .w_full()
+        .px(8.0)
+        .pb(FOOTER_CLEARANCE);
     for (row_index, item) in shell.view_state.rows.iter().enumerate() {
         let inline_header = shell
             .view_state
@@ -905,7 +926,7 @@ fn root_list(shell: &LauncherShell, palette: &PanelPalette) -> El {
             );
         }
         list = list.child(match &item.calculation {
-            Some(card) => calculation_row(card, row_index, palette),
+            Some(card) => calculation_row(shell, card, row_index, palette),
             None => reveal_frame(
                 format!("root_row_{row_index}"),
                 entry_row(shell, item, row_index, palette),
@@ -1169,15 +1190,11 @@ fn panel_base(palette: &PanelPalette, backing: PanelBacking) -> Color {
 fn list_fade(veil: Color, width: f32) -> El {
     let length = PANEL_HEIGHT - LIST_FADE_TOP;
     let knee_stop = (LIST_FADE_KNEE - LIST_FADE_TOP) / length;
-    assert!(
-        knee_stop > 0.0 && knee_stop < 1.0,
-        "the knee lies inside the fade"
-    );
+    assert!(knee_stop > 0.0, "the knee lies inside the fade");
+    assert!(knee_stop < 1.0, "the knee lies inside the fade");
     assert!(veil.a > 0.99, "the fade ends in the opaque veil");
-    assert!(
-        width > 0.0 && width <= PANEL_WIDTH,
-        "the fade covers a list"
-    );
+    assert!(width > 0.0, "the fade covers a list");
+    assert!(width <= PANEL_WIDTH, "the fade covers a list");
     el().absolute(0.0, LIST_FADE_TOP)
         .w(width)
         .h(length)

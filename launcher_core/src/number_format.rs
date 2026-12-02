@@ -1,6 +1,10 @@
 pub const FRACTION_DIGITS_MAX: usize = 10;
 pub const PLAIN_MAGNITUDE_MAX: f64 = 1e15;
 pub const PLAIN_MAGNITUDE_MIN: f64 = 1e-9;
+const _: () = assert!(
+    PLAIN_MAGNITUDE_MIN < PLAIN_MAGNITUDE_MAX,
+    "the plain notation covers a range of magnitudes"
+);
 
 fn trim_fraction(text: &str) -> String {
     assert!(!text.is_empty(), "a number has digits");

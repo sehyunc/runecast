@@ -332,7 +332,9 @@ fn read_hotkey(value: &JsonValue, settings: &mut LauncherSettings) -> Option<Str
         )),
     };
     assert!(!settings.hotkey.is_empty(), "the hotkey has a key");
-    assert!(message.is_none() || settings.hotkey == DEFAULT_HOTKEY);
+    if message.is_some() {
+        assert_eq!(settings.hotkey, DEFAULT_HOTKEY);
+    }
     message
 }
 
@@ -401,10 +403,9 @@ fn read_start_at_login(value: &JsonValue, settings: &mut LauncherSettings) -> Op
         }
         _ => Some("start_at_login must be true or false; using false".to_owned()),
     };
-    assert!(
-        message.is_none() || !settings.starts_at_login,
-        "a refused value keeps false"
-    );
+    if message.is_some() {
+        assert!(!settings.starts_at_login, "a refused value keeps false");
+    }
     assert_eq!(message.is_some(), !matches!(value, JsonValue::Boolean(_)));
     message
 }
@@ -422,11 +423,13 @@ pub fn command_hotkey_target_is_valid(target: &str) -> bool {
         } else {
             target.contains('.') && !target.contains('/') && !target.contains(' ')
         };
-    assert!(!valid || !target.is_empty(), "a valid target has text");
-    assert!(
-        !valid || target.len() <= COMMAND_HOTKEY_TARGET_LENGTH_MAX,
-        "a valid target is bounded"
-    );
+    if valid {
+        assert!(!target.is_empty(), "a valid target has text");
+        assert!(
+            target.len() <= COMMAND_HOTKEY_TARGET_LENGTH_MAX,
+            "a valid target is bounded"
+        );
+    }
     valid
 }
 

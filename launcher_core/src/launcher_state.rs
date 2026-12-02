@@ -14,11 +14,20 @@ use crate::list_sections::{RowSection, sections_are_contiguous};
 use crate::ranking::CatalogEntry;
 use crate::setup_checklist::{SetupAction, SetupItem, SetupObservation, SetupRequirement};
 use crate::system_usage_prior::{SystemUsagePrior, SystemUsageRecord};
+use std::sync::Arc;
 
 pub const ROOT_RESULT_LIMIT: usize = 60;
 pub const EMOJI_RESULT_LIMIT: usize = 4096;
 pub const CLIPBOARD_RESULT_LIMIT: usize = 500;
 pub const QUERY_LENGTH_MAX: usize = 4096;
+const _: () = assert!(
+    ROOT_RESULT_LIMIT < EMOJI_RESULT_LIMIT,
+    "the root list with its calculation row fits the bound of every list"
+);
+const _: () = assert!(
+    CLIPBOARD_RESULT_LIMIT <= EMOJI_RESULT_LIMIT,
+    "the clipboard list fits the bound of every list"
+);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Environment {
@@ -34,11 +43,10 @@ impl Environment {
             && self.uptime_seconds.is_finite()
             && self.uptime_seconds >= 0.0
             && self.utc_offset_seconds.unsigned_abs() <= UTC_OFFSET_SECONDS_MAX.unsigned_abs();
-        assert!(!valid || self.wall_seconds > 0, "the clock is after 1970");
-        assert!(
-            !valid || self.uptime_seconds.is_finite(),
-            "the uptime is finite"
-        );
+        if valid {
+            assert!(self.wall_seconds > 0, "the clock is after 1970");
+            assert!(self.uptime_seconds.is_finite(), "the uptime is finite");
+        }
         valid
     }
 }
@@ -144,14 +152,10 @@ impl HideReason {
             self,
             HideReason::Escape | HideReason::Hotkey | HideReason::ResignKey
         );
-        assert!(
-            !action || self != HideReason::Escape,
-            "escape is not an action"
-        );
-        assert!(
-            !action || self != HideReason::Hotkey,
-            "the hotkey is not an action"
-        );
+        if action {
+            assert!(self != HideReason::Escape, "escape is not an action");
+            assert!(self != HideReason::Hotkey, "the hotkey is not an action");
+        }
         action
     }
 }
@@ -261,7 +265,7 @@ pub struct LauncherState {
     pub(crate) favorite_titles: Vec<String>,
     pub(crate) usage: UsageTable,
     pub(crate) system_usage: SystemUsagePrior,
-    pub(crate) glyphs: Vec<Glyph>,
+    pub(crate) glyphs: Arc<[Glyph]>,
     pub(crate) history: History,
     pub(crate) frontmost_application: Option<String>,
     pub(crate) root_rows: Vec<RootRow>,
@@ -309,7 +313,7 @@ impl LauncherState {
             favorite_titles: configuration.favorite_titles,
             usage: configuration.usage,
             system_usage: SystemUsagePrior::default(),
-            glyphs: configuration.glyphs,
+            glyphs: Arc::from(configuration.glyphs),
             history: configuration.history,
             frontmost_application: None,
             root_rows: Vec::new(),
@@ -394,23 +398,21 @@ impl LauncherState {
             && self.action_panel.is_none()
             && self.row_count() > 0
             && self.command_hold.reveals_shortcuts();
-        assert!(
-            !visible || self.panel_visible,
-            "a hidden panel shows no keys"
-        );
-        assert!(
-            !visible || self.action_panel.is_none(),
-            "the action panel hides the row shortcuts"
-        );
+        if visible {
+            assert!(self.panel_visible, "a hidden panel shows no keys");
+            assert!(
+                self.action_panel.is_none(),
+                "the action panel hides the row shortcuts"
+            );
+        }
         visible
     }
 
     #[must_use]
     pub fn query_selected(&self) -> bool {
-        assert!(
-            !self.query_selected || !self.query.is_empty(),
-            "only a query with text is selected"
-        );
+        if self.query_selected {
+            assert!(!self.query.is_empty(), "only a query with text is selected");
+        }
         assert!(
             self.root_query.len() <= QUERY_LENGTH_MAX,
             "the saved query stays bounded"
@@ -438,10 +440,12 @@ impl LauncherState {
             self.panel_visible || self.selection.is_none_or(|row| row < self.row_count()),
             "the selection is valid while hidden"
         );
-        assert!(
-            !self.panel_visible || self.selection.is_none_or(|row| row < self.row_count()),
-            "the selection is valid while visible"
-        );
+        if self.panel_visible {
+            assert!(
+                self.selection.is_none_or(|row| row < self.row_count()),
+                "the selection is valid while visible"
+            );
+        }
         self.panel_visible
     }
 
@@ -461,14 +465,16 @@ impl LauncherState {
 
     #[must_use]
     pub fn action_panel(&self) -> Option<&ActionPanel> {
-        assert!(
-            self.action_panel.is_none() || self.panel_visible,
-            "an action panel shows on a visible launcher"
-        );
-        assert!(
-            self.action_panel.is_none() || self.selection.is_some(),
-            "an action panel acts on a selected row"
-        );
+        if self.action_panel.is_some() {
+            assert!(
+                self.panel_visible,
+                "an action panel shows on a visible launcher"
+            );
+            assert!(
+                self.selection.is_some(),
+                "an action panel acts on a selected row"
+            );
+        }
         self.action_panel.as_ref()
     }
 
@@ -504,10 +510,12 @@ impl LauncherState {
             self.resign_hidden_at_uptime.is_none_or(f64::is_finite),
             "a resign time is finite"
         );
-        assert!(
-            self.resign_hidden_at_uptime.is_none() || !self.panel_visible,
-            "only a hidden panel holds a resign time"
-        );
+        if self.resign_hidden_at_uptime.is_some() {
+            assert!(
+                !self.panel_visible,
+                "only a hidden panel holds a resign time"
+            );
+        }
         self.resign_hidden_at_uptime
     }
 
@@ -544,10 +552,12 @@ impl LauncherState {
     #[must_use]
     pub fn catalog_update_pending(&self) -> bool {
         let pending = self.pending_catalog.is_some();
-        assert!(
-            !pending || self.panel_visible,
-            "a catalog waits only while the panel is visible"
-        );
+        if pending {
+            assert!(
+                self.panel_visible,
+                "a catalog waits only while the panel is visible"
+            );
+        }
         assert!(
             self.pending_catalog
                 .as_ref()
@@ -626,10 +636,9 @@ impl LauncherState {
             .action_panel
             .as_ref()
             .and_then(|panel| panel.recorder.as_ref());
-        assert!(
-            recorder.is_none() || self.panel_visible,
-            "a recorder shows on a visible panel"
-        );
+        if recorder.is_some() {
+            assert!(self.panel_visible, "a recorder shows on a visible panel");
+        }
         assert!(
             recorder.is_none_or(|found| !found.identifier.is_empty()),
             "a recorder names its subject"

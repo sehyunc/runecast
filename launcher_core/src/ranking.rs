@@ -127,10 +127,9 @@ pub fn location_rank(identifier: &str) -> u8 {
         .any(|prefix| identifier.starts_with(prefix));
     let rank = u8::from(secondary);
     assert!(rank <= 1, "two location ranks exist");
-    assert!(
-        !secondary || identifier.starts_with('/'),
-        "a location is a path"
-    );
+    if secondary {
+        assert!(identifier.starts_with('/'), "a location is a path");
+    }
     rank
 }
 
@@ -139,10 +138,9 @@ pub fn prominence_rank(identifier: &str) -> u8 {
     let prominent = PROMINENT_APPLICATION_PATHS.contains(&identifier);
     let rank = u8::from(!prominent);
     assert!(rank <= 1, "two prominence ranks exist");
-    assert!(
-        !prominent || identifier.starts_with('/'),
-        "a prominent entry is a path"
-    );
+    if prominent {
+        assert!(identifier.starts_with('/'), "a prominent entry is a path");
+    }
     rank
 }
 

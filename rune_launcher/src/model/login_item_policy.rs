@@ -98,14 +98,16 @@ pub fn manages_login_item(settings_source: SettingsSource, bundle_path: &str) ->
     assert!(!bundle_path.is_empty(), "the process has a bundle path");
     let manages =
         settings_source == SettingsSource::File && bundle_path.ends_with(APPLICATION_BUNDLE_SUFFIX);
-    assert!(
-        !manages || settings_source == SettingsSource::File,
-        "only a settings file manages"
-    );
-    assert!(
-        !manages || !bundle_path.is_empty(),
-        "only an application bundle registers"
-    );
+    if manages {
+        assert!(
+            settings_source == SettingsSource::File,
+            "only a settings file manages"
+        );
+        assert!(
+            !bundle_path.is_empty(),
+            "only an application bundle registers"
+        );
+    }
     manages
 }
 
@@ -128,9 +130,11 @@ pub fn login_item_action(requested: bool, status: LoginItemStatus) -> LoginItemA
         requested || action != LoginItemAction::Register,
         "a disabled setting never registers"
     );
-    assert!(
-        !requested || action != LoginItemAction::Unregister,
-        "an enabled setting never unregisters"
-    );
+    if requested {
+        assert!(
+            action != LoginItemAction::Unregister,
+            "an enabled setting never unregisters"
+        );
+    }
     action
 }

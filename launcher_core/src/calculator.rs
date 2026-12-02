@@ -21,10 +21,12 @@ pub fn complete_prefix(expression: &str) -> Option<&str> {
         prefix.len() <= expression.len(),
         "a prefix is part of the expression"
     );
-    assert!(
-        !partial || expression.starts_with(prefix),
-        "the prefix leads the expression"
-    );
+    if partial {
+        assert!(
+            expression.starts_with(prefix),
+            "the prefix leads the expression"
+        );
+    }
     partial.then_some(prefix)
 }
 

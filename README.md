@@ -104,9 +104,9 @@ writes one error line to the event log and keeps the default.
 | Key | Value | Default |
 | --- | --- | --- |
 | `hotkey` | Chord that shows the panel, such as `cmd+space` or `f18` | `"alt+space"` |
+| `favorites` | App titles shown when the query is empty | none |
 | `appearance` | `"system"`, `"light"` or `"dark"` | `"system"` |
 | `start_at_login` | `true` registers Runecast as a login item; `false` removes it | `false` |
-| `favorites` | App titles shown when the query is empty | none |
 | `command_hotkeys` | Object of targets and chords; see below | none |
 
 A chord is modifiers (`cmd`, `alt`, `ctrl`, `shift`) and a key joined with `+`, or
@@ -149,7 +149,7 @@ developer tools.
 ```sh
 git clone https://github.com/sehyunc/runecast.git
 cd runecast
-cargo test --workspace
+python3 scripts/check_repository.py
 python3 scripts/build_application_bundle.py
 open .build/application/Runecast.app
 ```
@@ -162,7 +162,7 @@ Accessibility permission again after each rebuild.
 ## Contributing
 
 Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
-for the build, test and lint commands and the code standards.
+for the check command and the code standards.
 
 ## License
 

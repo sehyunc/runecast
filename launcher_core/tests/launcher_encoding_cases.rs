@@ -1,13 +1,8 @@
-use launcher_core::clipboard::{ContentKind, History, HistoryEntry};
+use launcher_core::clipboard::{ContentKind, HistoryEntry};
 use launcher_core::clipboard_presentation::{
     CalendarDate, calendar_date, clock_text, clock_time, copied_text, day_title, local_day_number,
 };
-use launcher_core::event_encoding::{
-    EVENT_ACTIVATE_ROW, EVENT_KEY, EVENT_SELECT_ROW, KEY_QUERY_TEXT, ROW_INDEX_MAX, decode_event,
-    encode_activate_row, encode_catalog, encode_clipboard_history, encode_favorites,
-    encode_frontmost_application, encode_select_row, encode_usage,
-};
-use launcher_core::launcher_catalog::{ApplicationRecord, application_subtitle, favorite_titles};
+use launcher_core::launcher_catalog::{application_subtitle, favorite_titles};
 use launcher_core::launcher_reducer::apply;
 use launcher_core::launcher_state::{
     Environment, HideReason, KeyInput, LauncherConfiguration, LauncherEffect, LauncherEvent,
@@ -22,65 +17,6 @@ const ENVIRONMENT: Environment = Environment {
     uptime_seconds: 100.0,
     utc_offset_seconds: 0,
 };
-
-#[test]
-fn a_query_event_has_a_tag_a_key_code_and_a_length_prefixed_text() {
-    let bytes = [EVENT_KEY, KEY_QUERY_TEXT, 3, 0, 0, 0, b's', b'a', b'f'];
-    assert_eq!(
-        decode_event(&bytes),
-        Some(LauncherEvent::Key(KeyInput::QueryText("saf".to_owned())))
-    );
-    let invalid_text = [EVENT_KEY, KEY_QUERY_TEXT, 1, 0, 0, 0, 0xFF];
-    assert_eq!(decode_event(&invalid_text), None);
-}
-
-#[test]
-fn a_catalog_event_carries_title_and_path_pairs() {
-    let records = vec![ApplicationRecord {
-        title: "Safari".to_owned(),
-        path: "/Applications/Safari.app".to_owned(),
-    }];
-    assert_eq!(
-        decode_event(&encode_catalog(&records)),
-        Some(LauncherEvent::CatalogUpdated(records))
-    );
-}
-
-#[test]
-fn table_events_carry_their_text_formats() {
-    let mut history = History::new(10);
-    history.record(HistoryEntry {
-        digest: 0xABCD,
-        kind: ContentKind::Text,
-        captured_seconds: WALL_SECONDS,
-        source: "Notes".to_owned(),
-        preview: "line one\nline two".to_owned(),
-        byte_count: 0,
-        copy_count: 1,
-        first_captured_seconds: 0,
-    });
-    let decoded = decode_event(&encode_clipboard_history(&history.serialize(), 10));
-    assert_eq!(
-        decoded,
-        Some(LauncherEvent::ClipboardHistoryUpdated(history))
-    );
-    assert_eq!(decode_event(&[8, 0, 0, 0, 0, 0]), None);
-    let Some(LauncherEvent::UsageUpdated(usage)) = decode_event(&encode_usage("/a.app\t3\t9\n"))
-    else {
-        panic!("a usage event decodes");
-    };
-    assert_eq!(usage.record("/a.app").map(|record| record.count), Some(3));
-    let titles = vec!["Notes".to_owned(), "Safari".to_owned()];
-    assert_eq!(
-        decode_event(&encode_favorites(&titles)),
-        Some(LauncherEvent::FavoritesUpdated(titles))
-    );
-    assert_eq!(
-        decode_event(&encode_frontmost_application(None)),
-        Some(LauncherEvent::FrontmostApplicationChanged(None))
-    );
-    assert_eq!(decode_event(&[6, 0, 0, 0, 0, 0, 0, 0, 0]), None);
-}
 
 #[test]
 fn the_view_state_document_names_every_field() {
@@ -261,28 +197,4 @@ fn the_favorites_file_holds_six_titles_at_most() {
     );
     let text = "a\n\n b \nc\nd\ne\nf\ng\n";
     assert_eq!(favorite_titles(Some(text)), ["a", "b", "c", "d", "e", "f"]);
-}
-
-#[test]
-fn a_row_event_has_a_tag_and_a_four_byte_little_endian_index() {
-    assert_eq!(EVENT_SELECT_ROW, 11);
-    assert_eq!(EVENT_ACTIVATE_ROW, 12);
-    assert_eq!(encode_select_row(0), [11, 0, 0, 0, 0]);
-    assert_eq!(encode_select_row(258), [11, 2, 1, 0, 0]);
-    assert_eq!(encode_activate_row(17), [12, 17, 0, 0, 0]);
-    assert_eq!(
-        decode_event(&[11, 2, 1, 0, 0]),
-        Some(LauncherEvent::SelectRow(258))
-    );
-    assert_eq!(
-        decode_event(&encode_activate_row(ROW_INDEX_MAX)),
-        Some(LauncherEvent::ActivateRow(ROW_INDEX_MAX))
-    );
-    let beyond = u32::try_from(ROW_INDEX_MAX + 1).expect("the limit fits 32 bits");
-    let mut too_far = vec![EVENT_SELECT_ROW];
-    too_far.extend_from_slice(&beyond.to_le_bytes());
-    assert_eq!(decode_event(&too_far), None);
-    assert_eq!(decode_event(&[12, 1, 0, 0]), None);
-    assert_eq!(decode_event(&[12, 1, 0, 0, 0, 0]), None);
-    assert_eq!(decode_event(&[16, 0, 0, 0, 0]), None);
 }

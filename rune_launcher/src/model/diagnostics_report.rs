@@ -35,10 +35,9 @@ pub fn version_text(version: &str, build: &str) -> String {
 pub fn rotation_required(current_byte_count: u64, line_byte_count: u64) -> bool {
     let total = current_byte_count.saturating_add(line_byte_count);
     let required = current_byte_count > 0 && total > EVENT_LOG_ROTATION_BYTE_COUNT;
-    assert!(
-        !required || current_byte_count > 0,
-        "an empty log never rotates"
-    );
+    if required {
+        assert!(current_byte_count > 0, "an empty log never rotates");
+    }
     assert!(
         required || current_byte_count == 0 || total <= EVENT_LOG_ROTATION_BYTE_COUNT,
         "a full log rotates"
@@ -83,11 +82,10 @@ pub fn is_crash_report_name(name: &str) -> bool {
         && CRASH_REPORT_EXTENSIONS
             .iter()
             .any(|extension| name.ends_with(extension));
-    assert!(
-        !matches || name.len() > EXECUTABLE_NAME.len(),
-        "a report has a suffix"
-    );
-    assert!(!matches || !name.contains('/'), "a report name is plain");
+    if matches {
+        assert!(name.len() > EXECUTABLE_NAME.len(), "a report has a suffix");
+        assert!(!name.contains('/'), "a report name is plain");
+    }
     matches
 }
 
@@ -102,10 +100,9 @@ pub fn newest_crash_report(candidates: &[(String, u64)]) -> Option<String> {
         newest.as_deref().is_none_or(is_crash_report_name),
         "the newest report is a Runecast report"
     );
-    assert!(
-        newest.is_none() || !candidates.is_empty(),
-        "a report comes from the candidates"
-    );
+    if newest.is_some() {
+        assert!(!candidates.is_empty(), "a report comes from the candidates");
+    }
     newest
 }
 
@@ -113,6 +110,59 @@ pub fn newest_crash_report(candidates: &[(String, u64)]) -> Option<String> {
 pub struct CrashReportExcerpt {
     pub name: String,
     pub lines: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SecureInputHolder {
+    pub process_identifier: i32,
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SecureInputObservation {
+    pub enabled: bool,
+    pub holder: Option<SecureInputHolder>,
+}
+
+#[must_use]
+pub fn application_name_of_executable(path: &str) -> Option<String> {
+    let bundle = path
+        .split('/')
+        .find_map(|component| component.strip_suffix(".app"))
+        .filter(|name| !name.is_empty());
+    let name = bundle
+        .or_else(|| path.rsplit('/').next().filter(|name| !name.is_empty()))
+        .map(str::to_owned);
+    assert!(
+        name.as_ref().is_none_or(|name| !name.contains('/')),
+        "a name is one path component"
+    );
+    assert!(
+        name.is_some() || path.is_empty() || path.ends_with('/'),
+        "a non-empty path has a name"
+    );
+    name
+}
+
+#[must_use]
+pub fn secure_input_text(observation: &SecureInputObservation) -> String {
+    let holder = observation.holder.as_ref().map(|holder| {
+        let name = holder.name.as_deref().unwrap_or("an unnamed process");
+        format!("{name} (pid {})", holder.process_identifier)
+    });
+    let text = match (observation.enabled, holder) {
+        (false, None) => "off".to_owned(),
+        (false, Some(holder)) => format!("off, last held by {holder}"),
+        (true, Some(holder)) => format!("on, held by {holder}"),
+        (true, None) => "on, holder unknown".to_owned(),
+    };
+    assert!(!text.contains('\n'), "the state is one line");
+    assert_eq!(
+        text.starts_with("on"),
+        observation.enabled,
+        "the text leads with the state"
+    );
+    text
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,6 +174,7 @@ pub struct DiagnosticsReport {
     pub hotkey_chord: String,
     pub hotkey_registered: bool,
     pub accessibility_trusted: bool,
+    pub secure_input: SecureInputObservation,
     pub data_directory: String,
     pub event_lines: Vec<String>,
     pub crash_report: Option<CrashReportExcerpt>,
@@ -169,6 +220,10 @@ pub fn diagnostics_text(report: &DiagnosticsReport) -> String {
         format!("architecture: {}{translation}", report.architecture),
         format!("hotkey: {} ({registration})", report.hotkey_chord),
         format!("accessibility: {accessibility}"),
+        format!(
+            "secure event input: {}",
+            secure_input_text(&report.secure_input)
+        ),
         format!("data directory: {}", report.data_directory),
         String::new(),
         format!(

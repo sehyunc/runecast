@@ -24,7 +24,11 @@ const _: () = assert!(
     "Reduce Motion keeps the entrance as a fade of the same length"
 );
 const _: () = assert!(
-    POPOVER_ENTER_SCALE >= 0.9 && POPOVER_ENTER_SCALE < POPOVER_EXIT_SCALE,
+    POPOVER_ENTER_SCALE >= 0.9,
+    "the popover grows from a visible size and leaves with a smaller move"
+);
+const _: () = assert!(
+    POPOVER_ENTER_SCALE < POPOVER_EXIT_SCALE,
     "the popover grows from a visible size and leaves with a smaller move"
 );
 
@@ -280,11 +284,11 @@ pub const MOTION_INVENTORY: &[MotionDecision] = &[
     MotionDecision {
         transition: SurfaceTransition::CaretBlink,
         animated: true,
-        property: "caret opacity, 150 ms smooth step at each phase edge",
+        property: "caret visibility, drawn by the Rune renderer with no view commit",
         curve: None,
         origin: "in place",
-        interruption: "a keystroke shows the caret at full opacity",
-        reason: "system blink timing; a soft edge reads calmer than a hard cut",
+        interruption: "a keystroke or a caret move shows the caret solid and restarts the blink",
+        reason: "the system blink period of NSTextInsertionPointBlinkPeriodOn and Off",
     },
 ];
 

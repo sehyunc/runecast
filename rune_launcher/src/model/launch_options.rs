@@ -140,11 +140,10 @@ pub fn is_function_key(name: &str) -> bool {
         .strip_prefix('f')
         .and_then(|digits| digits.parse::<u8>().ok());
     let known = number.is_some_and(|value| (1..=20).contains(&value));
-    assert!(!known || name.len() <= 3, "a function key name is short");
-    assert!(
-        !known || name.starts_with('f'),
-        "a function key name starts with f"
-    );
+    if known {
+        assert!(name.len() <= 3, "a function key name is short");
+        assert!(name.starts_with('f'), "a function key name starts with f");
+    }
     known
 }
 
@@ -156,8 +155,10 @@ pub fn is_plain_key(name: &str) -> bool {
         _ => false,
     };
     let known = single || name == "space";
-    assert!(!known || !name.is_empty(), "a key has a name");
-    assert!(!known || name.is_ascii(), "a key name is ASCII");
+    if known {
+        assert!(!name.is_empty(), "a key has a name");
+        assert!(name.is_ascii(), "a key name is ASCII");
+    }
     known
 }
 

@@ -80,14 +80,15 @@ pub fn apply(
         state.is_consistent(),
         "every transition keeps the state consistent"
     );
-    assert!(
-        state.pending_catalog.is_none() || state.panel_visible,
-        "a catalog waits only while the panel is visible"
-    );
-    assert!(
-        !effects.contains(&LauncherEffect::ShowPanel) || state.panel_visible,
-        "a show leaves the panel visible"
-    );
+    if state.pending_catalog.is_some() {
+        assert!(
+            state.panel_visible,
+            "a catalog waits only while the panel is visible"
+        );
+    }
+    if effects.contains(&LauncherEffect::ShowPanel) {
+        assert!(state.panel_visible, "a show leaves the panel visible");
+    }
     (state, effects)
 }
 
@@ -249,10 +250,9 @@ impl LauncherState {
             self.hide(HideReason::ResignKey, environment, effects);
             self.resign_hidden_at_uptime = Some(environment.uptime_seconds);
         }
-        assert!(
-            !self.panel_visible || panel.key,
-            "a visible panel that stays is key"
-        );
+        if self.panel_visible {
+            assert!(panel.key, "a visible panel that stays is key");
+        }
         assert!(effects.len() <= 1, "a resign hides at most once");
     }
 
@@ -288,10 +288,9 @@ impl LauncherState {
             self.is_consistent(),
             "a row shortcut event keeps the state consistent"
         );
-        assert!(
-            !self.row_shortcuts_visible() || self.panel_visible,
-            "a hidden panel shows no row shortcuts"
-        );
+        if self.row_shortcuts_visible() {
+            assert!(self.panel_visible, "a hidden panel shows no row shortcuts");
+        }
     }
 
     fn receive_modifiers(&mut self, held: HeldModifiers, environment: &Environment) {
@@ -474,10 +473,12 @@ impl LauncherState {
             items.len() <= crate::setup_checklist::SETUP_REQUIREMENT_COUNT,
             "one item at most for each requirement"
         );
-        assert!(
-            !self.query.trim().is_empty() || !items.is_empty(),
-            "an unfiltered checklist lists every requirement"
-        );
+        if self.query.trim().is_empty() {
+            assert!(
+                !items.is_empty(),
+                "an unfiltered checklist lists every requirement"
+            );
+        }
         items
     }
 
@@ -684,10 +685,12 @@ impl LauncherState {
             .then_some(SetupRequirement::DefaultLauncher);
         self.enter(command.view(), environment);
         assert_eq!(self.view, command.view(), "the command view shows");
-        assert!(
-            self.setup_focus.is_none() || self.view == LauncherView::Setup,
-            "only the checklist has a focus"
-        );
+        if self.setup_focus.is_some() {
+            assert!(
+                self.view == LauncherView::Setup,
+                "only the checklist has a focus"
+            );
+        }
     }
 
     pub(crate) fn reset_to_root(&mut self, environment: &Environment) {
@@ -954,10 +957,12 @@ impl LauncherState {
                 ));
             }
         }
-        assert!(
-            !effects.is_empty() || view_before == LauncherView::Root,
-            "a sub view action always has an effect"
-        );
+        if effects.is_empty() {
+            assert!(
+                view_before == LauncherView::Root,
+                "a sub view action always has an effect"
+            );
+        }
         assert!(self.is_consistent(), "an action keeps the state consistent");
     }
 

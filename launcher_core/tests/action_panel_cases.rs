@@ -1,9 +1,5 @@
 use launcher_core::action_panel::ActionShortcut;
 use launcher_core::clipboard::{ContentKind, History, HistoryEntry};
-use launcher_core::event_encoding::{
-    decode_event, encode_activate_action, encode_favorites_editable, encode_key,
-    encode_running_applications,
-};
 use launcher_core::launcher_catalog::{ApplicationRecord, favorite_titles};
 use launcher_core::launcher_navigation::{LauncherView, PanelStatus};
 use launcher_core::launcher_reducer::{apply, handles_key};
@@ -754,36 +750,7 @@ fn a_digit_does_nothing_while_the_panel_is_open() {
 }
 
 #[test]
-fn the_new_events_round_trip_through_the_encoding() {
-    let keys = [
-        KeyInput::CommandK,
-        KeyInput::CommandDigit(7),
-        KeyInput::Shortcut(ActionShortcut::ControlShiftX),
-        KeyInput::ActionQueryText("copy".to_owned()),
-    ];
-    for key in keys {
-        assert_eq!(
-            decode_event(&encode_key(&key)),
-            Some(LauncherEvent::Key(key))
-        );
-    }
-    assert_eq!(
-        decode_event(&encode_activate_action(3)),
-        Some(LauncherEvent::ActivateAction(3))
-    );
-    assert_eq!(
-        decode_event(&encode_running_applications(&[SAFARI.to_owned()])),
-        Some(LauncherEvent::RunningApplicationsUpdated(vec![
-            SAFARI.to_owned()
-        ]))
-    );
-    assert_eq!(
-        decode_event(&encode_favorites_editable(false)),
-        Some(LauncherEvent::FavoritesEditableChanged(false))
-    );
-    let mut digit = encode_key(&KeyInput::CommandDigit(1));
-    digit[2] = 0;
-    assert_eq!(decode_event(&digit), None);
+fn every_action_shortcut_resolves_from_its_name() {
     for shortcut in launcher_core::action_panel::ACTION_SHORTCUTS {
         assert_eq!(ActionShortcut::from_name(shortcut.name()), Some(shortcut));
     }

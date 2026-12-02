@@ -4,6 +4,7 @@ use crate::clipboard_presentation::InformationRow;
 use crate::json_document::{JsonValue, parse_document};
 use crate::launcher_catalog::{ALL_LAUNCHER_COMMANDS, LauncherCommand};
 use crate::launcher_navigation::LauncherView;
+use crate::launcher_state::EMOJI_RESULT_LIMIT;
 use crate::view_state::{
     ActionBarState, ActionPanelRow, ActionPanelView, ActionPill, CalculationCard, ClipboardDetail,
     CommandPill, IconKey, RowKind, SectionHeader, ViewRow, ViewSection, ViewState,
@@ -11,6 +12,10 @@ use crate::view_state::{
 
 pub const PAYLOAD_EXTENSIONS: [&str; 4] = ["txt", "html", "png", "jpg"];
 pub const ROW_COUNT_MAX: usize = 100_000;
+const _: () = assert!(
+    EMOJI_RESULT_LIMIT <= ROW_COUNT_MAX,
+    "every list of the core decodes"
+);
 
 fn member<'value>(value: &'value JsonValue, name: &str) -> Result<&'value JsonValue, String> {
     let found = value
@@ -281,10 +286,12 @@ fn row(value: &JsonValue) -> Result<ViewRow, String> {
         hotkey: optional_texts(value, "hotkey")?,
     };
     assert_eq!(decoded.kind.name(), kind_name, "the kind round-trips");
-    assert!(
-        decoded.calculation.is_none() || decoded.kind == RowKind::Calculation,
-        "only a calculation row has a card"
-    );
+    if decoded.calculation.is_some() {
+        assert!(
+            decoded.kind == RowKind::Calculation,
+            "only a calculation row has a card"
+        );
+    }
     Ok(decoded)
 }
 

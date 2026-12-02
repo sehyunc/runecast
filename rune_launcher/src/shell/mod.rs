@@ -10,11 +10,14 @@ pub mod default_launcher_services;
 pub mod diagnostics_collection;
 pub mod event_log;
 pub mod glyph_color_sampling;
+#[cfg(test)]
+mod headless_interaction_tests;
 pub mod launcher_shell;
 pub mod launcher_view;
 pub mod login_item_registration;
 pub mod offscreen_state_rendering;
 pub mod presentation_timers;
+pub mod secure_input_observation;
 pub mod settings_coordinator;
 pub mod setup_services;
 pub mod system_services;

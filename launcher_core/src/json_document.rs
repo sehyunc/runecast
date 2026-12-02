@@ -22,10 +22,12 @@ impl JsonValue {
             .iter()
             .find(|(key, _)| key == name)
             .map(|(_, value)| value);
-        assert!(
-            found.is_none() || members.iter().any(|(key, _)| key == name),
-            "a found member is listed"
-        );
+        if found.is_some() {
+            assert!(
+                members.iter().any(|(key, _)| key == name),
+                "a found member is listed"
+            );
+        }
         found
     }
 
@@ -133,10 +135,9 @@ struct Scanner<'text> {
 fn hexadecimal_value(byte: u8) -> Option<u32> {
     let value = char::from(byte).to_digit(16);
     assert!(value.is_none_or(|digit| digit < 16), "a digit is below 16");
-    assert!(
-        value.is_none() || byte.is_ascii_hexdigit(),
-        "only hex digits"
-    );
+    if value.is_some() {
+        assert!(byte.is_ascii_hexdigit(), "only hex digits");
+    }
     value
 }
 

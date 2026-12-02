@@ -40,11 +40,10 @@ pub fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 
 fn is_frame_marker(marker: u8) -> bool {
     let frame = (0xC0..=0xCF).contains(&marker) && ![0xC4, 0xC8, 0xCC].contains(&marker);
-    assert!(
-        !frame || marker >= 0xC0,
-        "a frame marker is in the C0 range"
-    );
-    assert!(!frame || marker != 0xC4, "a Huffman table is not a frame");
+    if frame {
+        assert!(marker >= 0xC0, "a frame marker is in the C0 range");
+        assert!(marker != 0xC4, "a Huffman table is not a frame");
+    }
     frame
 }
 

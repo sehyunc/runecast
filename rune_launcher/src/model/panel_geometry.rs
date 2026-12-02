@@ -82,10 +82,8 @@ pub fn top_left_origin(frame: ScreenRectangle, primary_screen_height: f64) -> (f
     );
     assert!(frame.height >= 0.0, "a frame has no negative height");
     let origin = (frame.x, primary_screen_height - frame.y - frame.height);
-    assert!(
-        origin.0.is_finite() && origin.1.is_finite(),
-        "the origin is finite"
-    );
+    assert!(origin.0.is_finite(), "the origin is finite");
+    assert!(origin.1.is_finite(), "the origin is finite");
     origin
 }
 
@@ -187,11 +185,10 @@ pub fn emoji_first_line(
 pub fn centered_image_frame(natural_size: [f32; 2], bounds: [f32; 4]) -> [f32; 4] {
     let [natural_width, natural_height] = natural_size;
     let [left, top, width, height] = bounds;
-    assert!(
-        natural_width > 0.0 && natural_height > 0.0,
-        "an image has a size"
-    );
-    assert!(width > 0.0 && height > 0.0, "the bounds have room");
+    assert!(natural_width > 0.0, "an image has a size");
+    assert!(natural_height > 0.0, "an image has a size");
+    assert!(width > 0.0, "the bounds have room");
+    assert!(height > 0.0, "the bounds have room");
     let scale = (width / natural_width)
         .min(height / natural_height)
         .min(1.0);

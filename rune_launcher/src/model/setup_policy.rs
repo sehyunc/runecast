@@ -14,6 +14,8 @@ pub const SYMBOLIC_HOTKEYS_KEY: &str = "AppleSymbolicHotKeys";
 pub const SPOTLIGHT_SYMBOLIC_HOTKEY_IDENTIFIER: &str = "64";
 pub const SYMBOLIC_HOTKEY_ENABLED_KEY: &str = "enabled";
 pub const SETUP_PRESENTATION_FILE_NAME: &str = "setup_presented";
+pub const UNKNOWN_HOTKEY_HOLDER: &str = "Another application or another launcher copy";
+pub const HOTKEY_HOLDER_LENGTH_MAX: usize = 64;
 
 #[must_use]
 pub fn login_item_state(bundle_managed: bool, status: Option<LoginItemStatus>) -> LoginItemState {
@@ -69,4 +71,18 @@ pub fn hotkey_conflict_message(chord: &str) -> (String, String) {
     assert!(message.contains(chord), "the message names the chord");
     assert!(!detail.contains('\0'), "the detail is a C string");
     (message, detail)
+}
+
+#[must_use]
+pub fn hotkey_holder(owner: Option<&str>) -> String {
+    let holder = owner
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && name.len() <= HOTKEY_HOLDER_LENGTH_MAX)
+        .map_or_else(|| UNKNOWN_HOTKEY_HOLDER.to_owned(), str::to_owned);
+    assert!(!holder.is_empty(), "a holder has a name");
+    assert!(
+        holder.len() <= HOTKEY_HOLDER_LENGTH_MAX.max(UNKNOWN_HOTKEY_HOLDER.len()),
+        "a holder name is short"
+    );
+    holder
 }

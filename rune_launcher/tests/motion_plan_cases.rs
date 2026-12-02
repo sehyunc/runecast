@@ -54,7 +54,8 @@ fn the_popover_grows_from_its_trigger_and_leaves_faster() {
     let transition = popover_transition();
     assert_eq!(transition.insertion.anchor, POPOVER_ORIGIN);
     assert_eq!(transition.removal.anchor, POPOVER_ORIGIN);
-    assert!(transition.insertion.scale >= 0.9 && transition.insertion.scale < 1.0);
+    assert!(transition.insertion.scale >= 0.9);
+    assert!(transition.insertion.scale < 1.0);
     assert!(transition.removal.scale > transition.insertion.scale);
     assert!(transition.insertion.opacity.abs() < f32::EPSILON);
     let (enter, exit) = popover_curves();

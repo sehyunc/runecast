@@ -1,2 +1,1 @@
-# TigerStyle hard limit of 70 lines per function (rule tiger.function_length).
 too-many-lines-threshold = 70

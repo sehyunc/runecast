@@ -131,7 +131,9 @@ impl ActionSymbol {
             symbol.is_none_or(|found| found.system_name() == name),
             "the name round trips"
         );
-        assert!(symbol.is_none() || name.is_ascii(), "a name is ASCII");
+        if symbol.is_some() {
+            assert!(name.is_ascii(), "a name is ASCII");
+        }
         symbol
     }
 }
@@ -215,7 +217,9 @@ impl ActionShortcut {
             shortcut.is_none_or(|found| found.name() == name),
             "the name round trips"
         );
-        assert!(shortcut.is_none() || name.is_ascii(), "a name is ASCII");
+        if shortcut.is_some() {
+            assert!(name.is_ascii(), "a name is ASCII");
+        }
         shortcut
     }
 }
@@ -302,10 +306,12 @@ impl LauncherAction {
             symbol != ActionSymbol::Cancel,
             "only the cancel row shows the cancel symbol"
         );
-        assert!(
-            !self.is_destructive() || symbol != ActionSymbol::CopyDocument,
-            "a destructive action does not show a copy symbol"
-        );
+        if self.is_destructive() {
+            assert!(
+                symbol != ActionSymbol::CopyDocument,
+                "a destructive action does not show a copy symbol"
+            );
+        }
         symbol
     }
 
@@ -338,10 +344,9 @@ impl LauncherAction {
             LauncherAction::QuitApplication => 3,
         };
         assert!(group < ACTION_COUNT_MAX, "the groups are few");
-        assert!(
-            !self.is_primary() || group == 0,
-            "the primary action leads the first group"
-        );
+        if self.is_primary() {
+            assert!(group == 0, "the primary action leads the first group");
+        }
         group
     }
 
@@ -357,25 +362,23 @@ impl LauncherAction {
                 | LauncherAction::CopyAnswer
                 | LauncherAction::RunSetupAction
         );
-        assert!(
-            !primary || !self.needs_confirmation(),
-            "a primary action runs at once"
-        );
-        assert!(
-            !primary || !self.is_destructive(),
-            "a primary action is safe"
-        );
+        if primary {
+            assert!(!self.needs_confirmation(), "a primary action runs at once");
+            assert!(!self.is_destructive(), "a primary action is safe");
+        }
         primary
     }
 
     #[must_use]
     pub fn needs_confirmation(self) -> bool {
         let needs = self == LauncherAction::DeleteAllClipboardEntries;
-        assert!(!needs || self.is_destructive(), "only a deletion confirms");
-        assert!(
-            !needs || self.shortcut_is_modified(),
-            "a confirmed action has a modified shortcut"
-        );
+        if needs {
+            assert!(self.is_destructive(), "only a deletion confirms");
+            assert!(
+                self.shortcut_is_modified(),
+                "a confirmed action has a modified shortcut"
+            );
+        }
         needs
     }
 
@@ -409,14 +412,10 @@ impl LauncherAction {
                 | LauncherAction::DeleteAllClipboardEntries
                 | LauncherAction::QuitApplication
         );
-        assert!(
-            !destructive || self != LauncherAction::OpenApplication,
-            "an open is safe"
-        );
-        assert!(
-            !destructive || self != LauncherAction::CopyPath,
-            "a copy is safe"
-        );
+        if destructive {
+            assert!(self != LauncherAction::OpenApplication, "an open is safe");
+            assert!(self != LauncherAction::CopyPath, "a copy is safe");
+        }
         destructive
     }
 
@@ -544,10 +543,9 @@ pub fn title_matches(title: &str, query: &str) -> bool {
         .split(' ')
         .filter(|word| !word.is_empty())
         .all(|word| folded_title.contains(word));
-    assert!(
-        !folded_query.is_empty() || matches,
-        "an empty query matches every action"
-    );
+    if folded_query.is_empty() {
+        assert!(matches, "an empty query matches every action");
+    }
     assert!(!folded_title.starts_with(' '), "a folded title is trimmed");
     matches
 }
@@ -623,10 +621,9 @@ impl ActionPanel {
                 .collect(),
         };
         assert!(items.len() <= actions.len().max(2), "the items stay few");
-        assert!(
-            self.confirming.is_none() || items.len() == 2,
-            "a confirmation offers two choices"
-        );
+        if self.confirming.is_some() {
+            assert!(items.len() == 2, "a confirmation offers two choices");
+        }
         items
     }
 }

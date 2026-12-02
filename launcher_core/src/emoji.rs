@@ -157,10 +157,9 @@ fn words_match(query_words: &[&str], candidates: &[&String]) -> bool {
             .iter()
             .any(|candidate| candidate.starts_with(word))
     });
-    assert!(
-        !matched || !candidates.is_empty(),
-        "a match needs candidates"
-    );
+    if matched {
+        assert!(!candidates.is_empty(), "a match needs candidates");
+    }
     matched
 }
 
@@ -171,21 +170,19 @@ fn words_equal(query_words: &[&str], candidates: &[&String]) -> bool {
             .iter()
             .any(|candidate| candidate.as_str() == *word)
     });
-    assert!(
-        !matched || !candidates.is_empty(),
-        "a match needs candidates"
-    );
+    if matched {
+        assert!(!candidates.is_empty(), "a match needs candidates");
+    }
     matched
 }
 
 fn name_substring_tier(query: &str, glyph: &Glyph) -> Option<GlyphTier> {
     let long_enough = query.chars().count() >= NAME_SUBSTRING_QUERY_LENGTH_MIN;
     let tier = (long_enough && glyph.name.contains(query)).then_some(GlyphTier::NameSubstring);
-    assert!(
-        tier.is_none() || long_enough,
-        "a substring needs two characters"
-    );
-    assert!(tier.is_none() || !query.is_empty(), "the query has text");
+    if tier.is_some() {
+        assert!(long_enough, "a substring needs two characters");
+        assert!(!query.is_empty(), "the query has text");
+    }
     tier
 }
 
@@ -222,11 +219,13 @@ fn glyph_tier(query: &str, query_words: &[&str], glyph: &Glyph) -> Option<GlyphT
 
 fn is_card_suit(glyph: &Glyph) -> bool {
     let suit = glyph.name.ends_with(CARD_SUIT_SUFFIX);
-    assert!(!suit || !glyph.name.is_empty(), "a suit has a name");
-    assert!(
-        !suit || glyph.name.len() > CARD_SUIT_SUFFIX.len(),
-        "a suit names its symbol"
-    );
+    if suit {
+        assert!(!glyph.name.is_empty(), "a suit has a name");
+        assert!(
+            glyph.name.len() > CARD_SUIT_SUFFIX.len(),
+            "a suit names its symbol"
+        );
+    }
     suit
 }
 

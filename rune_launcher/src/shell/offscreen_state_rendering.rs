@@ -121,10 +121,8 @@ fn apply_view_state(shell: &mut LauncherShell, view_state: &ViewState, tx: &mut 
 }
 
 fn state_index_at(seconds: f64, state_count: usize, timing: RenderTiming) -> usize {
-    assert!(
-        seconds >= 0.0 && seconds.is_finite(),
-        "the virtual clock is valid"
-    );
+    assert!(seconds >= 0.0, "the virtual clock is valid");
+    assert!(seconds.is_finite(), "the virtual clock is valid");
     assert!(state_count > 0, "a request has a state");
     let started = (0..state_count)
         .filter(|index| {

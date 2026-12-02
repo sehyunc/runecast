@@ -46,7 +46,8 @@ fn the_tint_follows_the_glyph_color() {
     );
     let neutral = emoji_selection_colors(NEUTRAL_GLYPH_ACCENT, false);
     for color in [neutral.border, neutral.fill_top, neutral.fill_middle] {
-        assert!(color[0] == color[1] && color[1] == color[2], "{neutral:?}");
+        assert!(color[0] == color[1], "{neutral:?}");
+        assert!(color[1] == color[2], "{neutral:?}");
     }
 }
 

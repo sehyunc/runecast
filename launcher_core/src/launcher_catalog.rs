@@ -16,14 +16,16 @@ pub fn is_settings_pane_path(path: &str) -> bool {
         && std::path::Path::new(path)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("appex"));
-    assert!(
-        !pane || path.len() > SETTINGS_PANE_SUFFIX.len(),
-        "a pane path names a bundle"
-    );
-    assert!(
-        !pane || bundle_file_title(path).is_none(),
-        "a pane is no application"
-    );
+    if pane {
+        assert!(
+            path.len() > SETTINGS_PANE_SUFFIX.len(),
+            "a pane path names a bundle"
+        );
+        assert!(
+            bundle_file_title(path).is_none(),
+            "a pane is no application"
+        );
+    }
     pane
 }
 pub const STANDARD_APPLICATION_ROOTS: [&str; 2] = ["/Applications/", "/System/Applications/"];
@@ -57,10 +59,9 @@ pub fn display_name_differs(title: &str, path: &str) -> bool {
         !differs || !title.is_empty() || path.ends_with(BUNDLE_SUFFIX),
         "a bundle differs"
     );
-    assert!(
-        !differs || path.starts_with('/'),
-        "only a path names a bundle"
-    );
+    if differs {
+        assert!(path.starts_with('/'), "only a path names a bundle");
+    }
     differs
 }
 
@@ -174,10 +175,12 @@ impl LauncherCommand {
             .iter()
             .copied()
             .find(|command| command.identifier() == identifier);
-        assert!(
-            command.is_none() || identifier.starts_with("command:"),
-            "only command identifiers name commands"
-        );
+        if command.is_some() {
+            assert!(
+                identifier.starts_with("command:"),
+                "only command identifiers name commands"
+            );
+        }
         assert!(
             command.is_none_or(|found| found.identifier() == identifier),
             "the identifier round trips"
@@ -292,14 +295,10 @@ pub fn record_is_valid(record: &ApplicationRecord) -> bool {
         && record.path.starts_with('/')
         && !record.path.contains('\t')
         && !record.path.contains('\n');
-    assert!(
-        !valid || !record.title.is_empty(),
-        "a valid record has a title"
-    );
-    assert!(
-        !valid || record.path.starts_with('/'),
-        "a valid path is absolute"
-    );
+    if valid {
+        assert!(!record.title.is_empty(), "a valid record has a title");
+        assert!(record.path.starts_with('/'), "a valid path is absolute");
+    }
     valid
 }
 

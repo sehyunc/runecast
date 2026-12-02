@@ -15,7 +15,8 @@ use rune_launcher::model::launcher_settings::{
 };
 use rune_launcher::model::login_item_policy::LoginItemStatus;
 use rune_launcher::model::setup_policy::{
-    hotkey_conflict_message, login_item_state, persisted_settings,
+    UNKNOWN_HOTKEY_HOLDER, hotkey_conflict_message, hotkey_holder, login_item_state,
+    persisted_settings,
 };
 
 const SETUP_RENDER_STATE_PATH: &str = concat!(
@@ -135,4 +136,12 @@ fn the_conflict_message_names_raycast_and_the_chord() {
     assert!(message.contains("alt+space"));
     assert!(detail.contains("settings file"));
     assert!(!detail.contains("quit"), "the launcher never quits Raycast");
+}
+
+#[test]
+fn the_hotkey_holder_names_a_known_owner_or_a_general_holder() {
+    assert_eq!(hotkey_holder(Some("Spotlight")), "Spotlight");
+    assert_eq!(hotkey_holder(Some("  ")), UNKNOWN_HOTKEY_HOLDER);
+    assert_eq!(hotkey_holder(None), UNKNOWN_HOTKEY_HOLDER);
+    assert_eq!(hotkey_holder(Some(&"x".repeat(65))), UNKNOWN_HOTKEY_HOLDER);
 }

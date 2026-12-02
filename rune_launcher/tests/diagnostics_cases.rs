@@ -1,7 +1,8 @@
 use rune_launcher::model::diagnostics_report::{
     APPLICATION_VERSION, CrashReportExcerpt, DiagnosticsReport, EVENT_LOG_ROTATION_BYTE_COUNT,
-    build_number, diagnostics_text, first_lines, is_crash_report_name, last_event_lines,
-    newest_crash_report, rotation_required, version_text,
+    SecureInputHolder, SecureInputObservation, application_name_of_executable, build_number,
+    diagnostics_text, first_lines, is_crash_report_name, last_event_lines, newest_crash_report,
+    rotation_required, secure_input_text, version_text,
 };
 
 fn report() -> DiagnosticsReport {
@@ -13,6 +14,10 @@ fn report() -> DiagnosticsReport {
         hotkey_chord: "alt+space".to_owned(),
         hotkey_registered: true,
         accessibility_trusted: false,
+        secure_input: SecureInputObservation {
+            enabled: false,
+            holder: None,
+        },
         data_directory: "/Users/friend/Library/Application Support/dev.runecast.app".to_owned(),
         event_lines: vec![
             "10.000\tlaunched\tpid=1 hotkey=alt+space".to_owned(),
@@ -96,4 +101,49 @@ fn the_diagnostics_name_every_field_and_no_clipboard_or_query() {
     assert!(text.contains(
         "newest crash report: runecast-2026-11-30-101010.ips (first 60 lines)\n{\"app_name\""
     ));
+}
+
+#[test]
+fn the_report_names_the_holder_of_secure_event_input() {
+    let held = DiagnosticsReport {
+        secure_input: SecureInputObservation {
+            enabled: true,
+            holder: Some(SecureInputHolder {
+                process_identifier: 412,
+                name: Some("Terminal".to_owned()),
+            }),
+        },
+        ..report()
+    };
+    assert!(
+        diagnostics_text(&held).contains("secure event input: on, held by Terminal (pid 412)\n")
+    );
+    assert!(diagnostics_text(&report()).contains("secure event input: off\n"));
+    let unknown = SecureInputObservation {
+        enabled: true,
+        holder: None,
+    };
+    assert_eq!(secure_input_text(&unknown), "on, holder unknown");
+}
+
+#[test]
+fn the_application_name_is_the_outermost_bundle() {
+    assert_eq!(
+        application_name_of_executable(
+            "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"
+        )
+        .as_deref(),
+        Some("Terminal")
+    );
+    assert_eq!(
+        application_name_of_executable(
+            "/Applications/Safari.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"
+        )
+        .as_deref(),
+        Some("Safari")
+    );
+    assert_eq!(
+        application_name_of_executable("/usr/libexec/securityd").as_deref(),
+        Some("securityd")
+    );
 }

@@ -39,10 +39,9 @@ impl LauncherState {
         assert!(index < self.catalog_items.len(), "the item exists");
         let favorite =
             favorite_indices(&self.catalog_items, &self.favorite_titles).contains(&index);
-        assert!(
-            !favorite || !self.favorite_titles.is_empty(),
-            "a favorite is listed"
-        );
+        if favorite {
+            assert!(!self.favorite_titles.is_empty(), "a favorite is listed");
+        }
         favorite
     }
 
@@ -375,10 +374,12 @@ impl LauncherState {
                 self.run_calculation_action(action, environment, effects);
             }
         }
-        assert!(
-            self.action_panel.is_none() || action == LauncherAction::SetHotkey,
-            "an action closes the panel"
-        );
+        if self.action_panel.is_some() {
+            assert!(
+                action == LauncherAction::SetHotkey,
+                "an action closes the panel"
+            );
+        }
         assert!(self.is_consistent(), "an action keeps the state valid");
     }
 

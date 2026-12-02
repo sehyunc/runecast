@@ -53,14 +53,10 @@ impl LoginItemRemoval {
     #[must_use]
     pub fn needs_manual_removal(self) -> bool {
         let manual = matches!(self, LoginItemRemoval::Denied | LoginItemRemoval::Failed);
-        assert!(
-            !manual || self != LoginItemRemoval::Removed,
-            "a removed item is gone"
-        );
-        assert!(
-            !manual || self != LoginItemRemoval::Absent,
-            "an absent item is gone"
-        );
+        if manual {
+            assert!(self != LoginItemRemoval::Removed, "a removed item is gone");
+            assert!(self != LoginItemRemoval::Absent, "an absent item is gone");
+        }
         manual
     }
 }
@@ -70,14 +66,16 @@ pub fn is_default_launcher(observation: &SetupObservation) -> bool {
     let default = observation.hotkey.chord == SPOTLIGHT_CHORD
         && observation.hotkey.registered
         && observation.start_at_login_requested;
-    assert!(
-        !default || observation.hotkey.registered,
-        "a default launcher holds the chord"
-    );
-    assert!(
-        !default || observation.start_at_login_requested,
-        "a default launcher starts at login"
-    );
+    if default {
+        assert!(
+            observation.hotkey.registered,
+            "a default launcher holds the chord"
+        );
+        assert!(
+            observation.start_at_login_requested,
+            "a default launcher starts at login"
+        );
+    }
     default
 }
 
@@ -182,9 +180,11 @@ pub fn default_launcher_step(observation: &SetupObservation) -> DefaultLauncherS
         }
     };
     assert!(!step.detail.is_empty(), "a step explains itself");
-    assert!(
-        !step.satisfied || step.action != SetupAction::OpenKeyboardShortcutsSettings,
-        "a met step offers no conflict fix"
-    );
+    if step.satisfied {
+        assert!(
+            step.action != SetupAction::OpenKeyboardShortcutsSettings,
+            "a met step offers no conflict fix"
+        );
+    }
     step
 }

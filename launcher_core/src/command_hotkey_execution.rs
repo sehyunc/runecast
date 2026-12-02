@@ -185,14 +185,16 @@ impl LauncherState {
                 self.enter_command(command, environment);
             }
         }
-        assert!(
-            !self.panel_visible || self.view == command.view(),
-            "a visible panel shows the command"
-        );
-        assert!(
-            !self.panel_visible || self.query.is_empty(),
-            "the command opens with an empty query"
-        );
+        if self.panel_visible {
+            assert!(
+                self.view == command.view(),
+                "a visible panel shows the command"
+            );
+            assert!(
+                self.query.is_empty(),
+                "the command opens with an empty query"
+            );
+        }
     }
 
     fn open_path_from_hotkey(

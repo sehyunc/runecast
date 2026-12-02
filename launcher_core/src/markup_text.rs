@@ -84,10 +84,9 @@ fn strip_tags(markup: &str) -> String {
         }
     }
     assert!(hidden_depth <= 1, "hidden sections do not nest");
-    assert!(
-        !text.contains('<') || markup.contains('<'),
-        "tags are removed"
-    );
+    if text.contains('<') {
+        assert!(markup.contains('<'), "tags are removed");
+    }
     text
 }
 

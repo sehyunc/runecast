@@ -8,6 +8,10 @@ pub const CONTAINED_QUERY_LENGTH_MIN: usize = 2;
 pub const SUBSEQUENCE_SKIPPED_CHARACTER_MAX: usize = 3;
 pub const FINAL_SUBSTITUTION_QUERY_LENGTH: usize = 3;
 pub const SCATTERED_QUERY_LENGTH_MAX: usize = 3;
+const _: () = assert!(
+    CONTAINED_QUERY_LENGTH_MIN <= SCATTERED_QUERY_LENGTH_MAX,
+    "some query lengths match scattered letters"
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MatchTier {
@@ -67,10 +71,9 @@ fn starts_new_word(previous: Option<char>, current: char, next: Option<char>) ->
     let acronym_end =
         previous.is_uppercase() && current.is_uppercase() && next.is_some_and(char::is_lowercase);
     let boundary = lower_to_upper || digit_to_upper || acronym_end;
-    assert!(
-        !boundary || current.is_uppercase(),
-        "a word starts with a capital"
-    );
+    if boundary {
+        assert!(current.is_uppercase(), "a word starts with a capital");
+    }
     boundary
 }
 
@@ -228,7 +231,9 @@ fn word_edits(query_word: &[char], candidate: &[char]) -> Option<usize> {
     } else {
         tolerated_prefix_edits(query_word, candidate)
     };
-    assert!(!exact || edits == Some(0), "an exact prefix needs no edit");
+    if exact {
+        assert!(edits == Some(0), "an exact prefix needs no edit");
+    }
     assert!(
         edits.is_none_or(|count| count <= 2),
         "at most two edits for each word"
@@ -300,11 +305,10 @@ fn typo_edits(query: &PreparedQuery, name: &SearchableName) -> Option<usize> {
 fn acronym_matches(query: &PreparedQuery, name: &SearchableName) -> bool {
     let letters: Vec<char> = query.words.iter().flat_map(|word| word.chars()).collect();
     let matches = letters.len() >= 2 && word_prefix_sequence(&letters, &name.word_characters);
-    assert!(
-        !matches || !name.words.is_empty(),
-        "an acronym needs a word"
-    );
-    assert!(!matches || letters.len() >= 2, "an acronym has two letters");
+    if matches {
+        assert!(!name.words.is_empty(), "an acronym needs a word");
+        assert!(letters.len() >= 2, "an acronym has two letters");
+    }
     matches
 }
 
@@ -451,10 +455,9 @@ fn typo_chain_quality(query: &PreparedQuery, name: &SearchableName) -> Option<Ma
         tier: MatchTier::Typo,
         penalty: edits,
     });
-    assert!(
-        quality.is_none() || previous_matched,
-        "a typo match extends a matched prefix"
-    );
+    if quality.is_some() {
+        assert!(previous_matched, "a typo match extends a matched prefix");
+    }
     assert!(
         quality.is_none_or(|found| found.penalty <= 2),
         "at most two edits for each word"
@@ -505,13 +508,12 @@ pub fn match_quality(query: &str, name: &SearchableName) -> Option<MatchQuality>
 #[must_use]
 pub fn match_tier(query: &str, name: &SearchableName) -> Option<MatchTier> {
     let tier = match_quality(query, name).map(|quality| quality.tier);
-    assert!(
-        tier.is_none() || !fold(query).is_empty(),
-        "an empty query matches nothing"
-    );
-    assert!(
-        tier.is_none() || fold(query).len() <= QUERY_LENGTH_MAX,
-        "a long query matches nothing"
-    );
+    if tier.is_some() {
+        assert!(!fold(query).is_empty(), "an empty query matches nothing");
+        assert!(
+            fold(query).len() <= QUERY_LENGTH_MAX,
+            "a long query matches nothing"
+        );
+    }
     tier
 }

@@ -2,8 +2,12 @@ use crate::action_panel::ROW_SHORTCUT_COUNT;
 
 pub const COMMAND_HOLD_REVEAL_DELAY_SECONDS: f64 = 0.150;
 const _: () = assert!(
-    COMMAND_HOLD_REVEAL_DELAY_SECONDS > 0.1 && COMMAND_HOLD_REVEAL_DELAY_SECONDS < 0.2,
-    "the delay outlasts a chord and stays below a noticeable pause"
+    COMMAND_HOLD_REVEAL_DELAY_SECONDS > 0.1,
+    "the delay outlasts a chord"
+);
+const _: () = assert!(
+    COMMAND_HOLD_REVEAL_DELAY_SECONDS < 0.2,
+    "the delay stays below a noticeable pause"
 );
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

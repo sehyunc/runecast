@@ -21,6 +21,7 @@ RAYCAST_PROCESS = "Raycast"
 PRIMARY_HOTKEY = "cmd+space"
 SECONDARY_HOTKEY = "alt+space"
 WAIT_SECONDS = 10.0
+PROGRAM_TIMEOUT_SECONDS = 120
 POLL_INTERVAL_SECONDS = 0.25
 EVENT_FIELD_COUNT_MIN = 3
 REGISTRATION_EVENT = "hotkey_registration"
@@ -47,7 +48,9 @@ settings file: {SETTINGS_FILE}
 def run_program(arguments: list[str]) -> subprocess.CompletedProcess[str]:
     assert arguments, "a program call has arguments"
     assert all(arguments), "no argument is empty"
-    return subprocess.run(arguments, check=False, capture_output=True, text=True)
+    return subprocess.run(
+        arguments, check=False, capture_output=True, text=True, timeout=PROGRAM_TIMEOUT_SECONDS
+    )
 
 
 def run_apple_script(source: str) -> subprocess.CompletedProcess[str]:

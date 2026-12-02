@@ -51,16 +51,20 @@ pub fn is_chord_key(name: &str) -> bool {
         (Some(character), None) if character.is_ascii_lowercase() || character.is_ascii_digit()
     );
     let known = function || single || name == SPACE_KEY_NAME;
-    assert!(!known || !name.is_empty(), "a key has a name");
-    assert!(!known || name.is_ascii(), "a key name is ASCII");
+    if known {
+        assert!(!name.is_empty(), "a key has a name");
+        assert!(name.is_ascii(), "a key name is ASCII");
+    }
     known
 }
 
 #[must_use]
 pub fn is_function_key_name(name: &str) -> bool {
     let function = name.len() >= 2 && name.starts_with('f') && is_chord_key(name);
-    assert!(!function || name.len() <= 3, "a function key name is short");
-    assert!(!function || is_chord_key(name), "a function key is a key");
+    if function {
+        assert!(name.len() <= 3, "a function key name is short");
+        assert!(is_chord_key(name), "a function key is a key");
+    }
     function
 }
 
@@ -107,14 +111,13 @@ fn chord_parts(chord: &str) -> (Vec<&str>, &str) {
 pub fn chord_is_recordable(chord: &str) -> bool {
     let (modifiers, key) = chord_parts(chord);
     let recordable = is_chord_key(key) && (!modifiers.is_empty() || is_function_key_name(key));
-    assert!(
-        !recordable || !key.is_empty(),
-        "a recordable chord has a key"
-    );
-    assert!(
-        !recordable || modifiers.len() <= CHORD_MODIFIERS.len(),
-        "the modifiers are few"
-    );
+    if recordable {
+        assert!(!key.is_empty(), "a recordable chord has a key");
+        assert!(
+            modifiers.len() <= CHORD_MODIFIERS.len(),
+            "the modifiers are few"
+        );
+    }
     recordable
 }
 

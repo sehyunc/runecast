@@ -262,8 +262,9 @@ pub fn rasterize_symbol(
     tint: SymbolTint,
 ) -> Option<Vec<u8>> {
     MainThreadMarker::new()?;
+    assert!(pixel_side > 0, "a symbol bitmap is small");
     assert!(
-        pixel_side > 0 && pixel_side <= SYMBOL_PIXEL_SIDE_MAX,
+        pixel_side <= SYMBOL_PIXEL_SIDE_MAX,
         "a symbol bitmap is small"
     );
     assert!(

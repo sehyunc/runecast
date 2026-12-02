@@ -9,6 +9,9 @@ use launcher_core::launcher_navigation::LauncherView;
 use launcher_core::view_state::{ActionPanelRow, ActionPanelView, IconKey};
 use rune::tok::TextStyle;
 use rune::{Anim, Color, El, KeyEvent, Spring, SurfaceFit, Tx, col, el, row, text, text_input};
+use rune_launcher::model::list_accessibility::{
+    LISTBOX_ROLE, OPTION_ROLE, action_option_key, active_action_key,
+};
 use rune_launcher::model::motion_plan::{popover_curves, popover_transition};
 
 pub const POPOVER_WIDTH: f32 = 350.0;
@@ -150,8 +153,9 @@ fn action_row(
         palette.primary_text
     };
     let element = row()
-        .key(format!("action_row_{index}"))
-        .role("button")
+        .key(action_option_key(index))
+        .role(OPTION_ROLE)
+        .focus_selected(selected)
         .label(item.title.clone())
         .w_full()
         .h(ACTION_ROW_HEIGHT)
@@ -192,6 +196,8 @@ fn action_row(
 fn action_list(shell: &LauncherShell, panel: &ActionPanelView, palette: &PanelPalette) -> El {
     let mut list = col()
         .key("action_list")
+        .role(LISTBOX_ROLE)
+        .label("Actions")
         .w_full()
         .px(POPOVER_LIST_INSET)
         .pt(POPOVER_LIST_TOP_PADDING)
@@ -245,6 +251,7 @@ fn action_search(shell: &LauncherShell, panel: &ActionPanelView, palette: &Panel
     let field = text_input(&shell.action_edit, ACTION_SEARCH_FONT)
         .key(ACTION_FIELD_KEY)
         .label("Search for actions")
+        .active_descendant(active_action_key(panel))
         .single_line()
         .grow(1.0)
         .color(palette.primary_text)
@@ -254,9 +261,7 @@ fn action_search(shell: &LauncherShell, panel: &ActionPanelView, palette: &Panel
             shell.handle_key(event, tx)
         })
         .caret(
-            palette
-                .primary_text
-                .alpha(shell.presentation_timers.caret.opacity),
+            palette.primary_text,
             palette.primary_text.alpha(SELECTION_TINT_OPACITY),
         )
         .on_input_change(|shell: &mut LauncherShell, tx: &mut Tx| shell.action_query_changed(tx))

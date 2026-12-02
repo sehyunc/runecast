@@ -156,10 +156,9 @@ pub fn switch_to_runecast(
         raycast.is_some() || report.raycast_login_item.is_none(),
         "only an installed Raycast has a login item step"
     );
-    assert!(
-        !report.hotkey_registered || written,
-        "a registration follows a write"
-    );
+    if report.hotkey_registered {
+        assert!(written, "a registration follows a write");
+    }
     report
 }
 

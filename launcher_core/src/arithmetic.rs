@@ -104,14 +104,16 @@ fn expects_operand(previous: Option<&Token>) -> bool {
         previous,
         None | Some(Token::Operator(_) | Token::OpenParenthesis | Token::Function(_))
     );
-    assert!(
-        !expects || !matches!(previous, Some(Token::Number(_))),
-        "a number ends an operand"
-    );
-    assert!(
-        !expects || !matches!(previous, Some(Token::Percent)),
-        "a percent ends an operand"
-    );
+    if expects {
+        assert!(
+            !matches!(previous, Some(Token::Number(_))),
+            "a number ends an operand"
+        );
+        assert!(
+            !matches!(previous, Some(Token::Percent)),
+            "a percent ends an operand"
+        );
+    }
     expects
 }
 
@@ -129,10 +131,9 @@ fn is_group_separator(characters: &[char], position: usize) -> bool {
         .get(position + 4)
         .is_some_and(char::is_ascii_digit);
     let preceded = position > 0 && characters[position - 1].is_ascii_digit();
-    assert!(
-        !(digits && ends && preceded) || characters[position] == ',',
-        "a comma groups"
-    );
+    if digits && ends && preceded {
+        assert!(characters[position] == ',', "a comma groups");
+    }
     digits && ends && preceded
 }
 
@@ -234,10 +235,12 @@ fn precedence(operator: Operator) -> u8 {
 
 fn is_right_associative(operator: Operator) -> bool {
     let right = matches!(operator, Operator::Power | Operator::Negate);
-    assert!(
-        !right || precedence(operator) >= 3,
-        "only tight operators associate right"
-    );
+    if right {
+        assert!(
+            precedence(operator) >= 3,
+            "only tight operators associate right"
+        );
+    }
     assert!(
         right || precedence(operator) <= 2,
         "loose operators associate left"
@@ -257,10 +260,12 @@ fn pops_before(top: StackItem, incoming: Operator) -> bool {
                 || (top_level == incoming_level && !is_right_associative(incoming))
         }
     };
-    assert!(
-        !pops || top != StackItem::OpenParenthesis,
-        "a parenthesis waits for its pair"
-    );
+    if pops {
+        assert!(
+            top != StackItem::OpenParenthesis,
+            "a parenthesis waits for its pair"
+        );
+    }
     assert!(precedence(incoming) >= 1, "the incoming operator binds");
     pops
 }

@@ -59,10 +59,8 @@ fn pill(palette: &PanelPalette) -> El {
 
 fn key_cap(glyph: &str, palette: &PanelPalette, radius: f32) -> El {
     assert!(!glyph.is_empty(), "a key cap has a glyph");
-    assert!(
-        radius > 0.0 && radius < KEY_CAP_SIDE / 2.0,
-        "a key cap has round corners"
-    );
+    assert!(radius > 0.0, "a key cap has round corners");
+    assert!(radius < KEY_CAP_SIDE / 2.0, "a key cap has round corners");
     let symbol = if PRIMARY_KEY_CAPS.contains(&glyph) {
         icon(&RETURN_KEY_ICON, RETURN_KEY_ICON_SIDE).color(palette.bar_secondary_text)
     } else {
@@ -117,10 +115,8 @@ fn leading_title(projection: &ViewState, command: &CommandPill) -> String {
 }
 
 fn menu_line(length: f32, palette: &PanelPalette) -> El {
-    assert!(
-        length > 0.0 && length <= MENU_LINE_LONG,
-        "a menu line fits the button"
-    );
+    assert!(length > 0.0, "a menu line fits the button");
+    assert!(length <= MENU_LINE_LONG, "a menu line fits the button");
     assert!(palette.bar_secondary_text.a > 0.99, "a menu line is opaque");
     el().w(length)
         .h(MENU_LINE_THICKNESS)

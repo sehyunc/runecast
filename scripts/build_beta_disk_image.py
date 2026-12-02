@@ -27,6 +27,7 @@ DEFAULT_NOTARY_PROFILE = "runecast-notary"
 NOTARY_PROFILE_KEY = "notary_profile"
 NOTARY_PROFILE_ENVIRONMENT_VARIABLE = "RUNECAST_NOTARY_PROFILE"
 ACCEPTED_STATUS = "Accepted"
+NOTARIZATION_TIMEOUT_SECONDS = 4 * 3600
 DATA_DIRECTORY = f"~/Library/Application Support/{BUNDLE_IDENTIFIER}"
 HELP_DESCRIPTION = (
     "Build the arm64 Runecast bundle, sign it with Developer ID, notarize and staple it, and "
@@ -122,7 +123,8 @@ def notarize(path: Path) -> str:
             "--wait",
             "--output-format",
             "json",
-        ]
+        ],
+        timeout_seconds=NOTARIZATION_TIMEOUT_SECONDS,
     )
     result: object = json.loads(submitted[submitted.index("{") : submitted.rindex("}") + 1])
     assert isinstance(result, dict)

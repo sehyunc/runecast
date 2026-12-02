@@ -1,5 +1,6 @@
-use crate::shell::data_directory::DataDirectory;
+use crate::shell::data_directory::{DataDirectory, value_or_report};
 use crate::shell::launcher_shell::LauncherShell;
+use crate::shell::secure_input_observation::observe_secure_input;
 use crate::shell::system_services::{PasteboardContent, accessibility_trusted, write_pasteboard};
 use rune_launcher::model::diagnostics_report::{
     APPLICATION_VERSION, CRASH_REPORT_CANDIDATE_COUNT_MAX, CRASH_REPORT_DIRECTORY,
@@ -106,10 +107,9 @@ fn event_lines(data_directory: &DataDirectory) -> Vec<String> {
 }
 
 fn modified_seconds(entry: &std::fs::DirEntry) -> u64 {
-    let seconds = entry
-        .metadata()
-        .and_then(|metadata| metadata.modified())
-        .ok()
+    let path = entry.path();
+    let modified = entry.metadata().and_then(|metadata| metadata.modified());
+    let seconds = value_or_report(modified, "read the modification time of", &path)
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |duration| duration.as_secs());
     assert!(seconds < u64::MAX, "a time is bounded");
@@ -120,7 +120,11 @@ fn modified_seconds(entry: &std::fs::DirEntry) -> u64 {
 fn crash_report(home: &Path) -> Option<CrashReportExcerpt> {
     assert!(home.is_absolute(), "the home directory is absolute");
     let directory = home.join(CRASH_REPORT_DIRECTORY);
-    let entries = std::fs::read_dir(&directory).ok()?;
+    let entries = value_or_report(
+        std::fs::read_dir(&directory),
+        "list the crash reports in",
+        &directory,
+    )?;
     let candidates: Vec<(String, u64)> = entries
         .take(CRASH_REPORT_CANDIDATE_COUNT_MAX)
         .filter_map(Result::ok)
@@ -157,6 +161,7 @@ impl LauncherShell {
             hotkey_chord: observation.hotkey.chord,
             hotkey_registered: observation.hotkey.registered,
             accessibility_trusted: accessibility_trusted(false),
+            secure_input: observe_secure_input(),
             data_directory: self.data_directory.root.display().to_string(),
             event_lines: event_lines(&self.data_directory),
             crash_report: if home.is_absolute() {

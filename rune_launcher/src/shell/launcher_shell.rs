@@ -9,7 +9,8 @@ use crate::shell::clipboard_monitor::{
     ClipboardMonitor, PollOutcome, pasteboard_content, remove_payloads,
 };
 use crate::shell::data_directory::{
-    DataDirectory, FAVORITES_FILE_NAME, HISTORY_FILE_NAME, USAGE_FILE_NAME, write_standard_error,
+    DataDirectory, FAVORITES_FILE_NAME, HISTORY_FILE_NAME, USAGE_FILE_NAME, value_or_report,
+    write_standard_error,
 };
 use crate::shell::event_log::{EventLog, record_event};
 use crate::shell::launcher_view::command_symbol_name;
@@ -314,11 +315,14 @@ fn catalog_records(paths: &[String]) -> Vec<ApplicationRecord> {
 }
 
 fn resolved_icon_path(path: &str) -> String {
-    let resolved = std::fs::canonicalize(path)
-        .ok()
-        .and_then(|target| target.to_str().map(str::to_owned))
-        .filter(|target| target.starts_with('/'))
-        .unwrap_or_else(|| path.to_owned());
+    let resolved = value_or_report(
+        std::fs::canonicalize(path),
+        "resolve the icon path",
+        std::path::Path::new(path),
+    )
+    .and_then(|target| target.to_str().map(str::to_owned))
+    .filter(|target| target.starts_with('/'))
+    .unwrap_or_else(|| path.to_owned());
     assert!(resolved.starts_with('/'), "an icon path is absolute");
     assert!(!resolved.is_empty(), "an icon path has text");
     resolved
@@ -1163,6 +1167,28 @@ impl LauncherShell {
         draws
     }
 
+    pub fn receive_reopen(&mut self, tx: &mut Tx) -> bool {
+        let visible_before = self.state().panel_visible();
+        let recording = self.settings.hotkey_recording.get();
+        record_event(
+            &mut self.event_log,
+            "reopen",
+            &format!("visible_before={visible_before} recording={recording}"),
+        );
+        if !visible_before && !recording {
+            self.receive_hotkey(tx);
+        }
+        assert!(
+            visible_before || recording || self.state.is_some(),
+            "a reopen keeps the state"
+        );
+        assert!(
+            !visible_before || self.state().panel_visible(),
+            "a reopen never hides the panel"
+        );
+        true
+    }
+
     pub fn receive_focus(&mut self, focused: bool, tx: &mut Tx) {
         let visible = self.state().panel_visible();
         record_event(
@@ -1194,19 +1220,6 @@ impl LauncherShell {
         );
     }
 
-    pub fn load_catalog(&mut self, tx: &mut Tx) {
-        let paths = scan_applications(&self.home_directory);
-        let records = catalog_records(&paths);
-        let usage_records = system_usage_records(&paths);
-        self.dispatch(LauncherEvent::SystemUsageUpdated(usage_records), tx);
-        self.dispatch(LauncherEvent::CatalogUpdated(records), tx);
-        self.record_catalog();
-        assert!(
-            self.state().catalog_items().len() >= 2,
-            "the commands are in the catalog"
-        );
-    }
-
     fn record_catalog(&mut self) {
         let summary = data_summary(self.state());
         if summary.catalog_update_pending {
@@ -1232,22 +1245,20 @@ impl LauncherShell {
         );
     }
 
-    fn scan_in_background(&mut self) {
+    pub fn scan_in_background(&mut self) {
         let home_directory = self.home_directory.clone();
         let handle = self.handle.clone();
-        let spawned = std::thread::Builder::new()
-            .name("rune_launcher.application_scanner".to_owned())
-            .spawn(move || {
-                let paths = scan_applications(&home_directory);
-                let records = catalog_records(&paths);
-                let usage_records = system_usage_records(&paths);
-                handle.update_if(move |shell: &mut LauncherShell, tx: &mut Tx| {
-                    shell.dispatch(LauncherEvent::SystemUsageUpdated(usage_records), tx);
-                    shell.receive_applications(records, tx)
-                });
+        let spawned = rune::task::spawn("rune_launcher.application_scanner", move || {
+            let paths = scan_applications(&home_directory);
+            let records = catalog_records(&paths);
+            let usage_records = system_usage_records(&paths);
+            handle.update_if(move |shell: &mut LauncherShell, tx: &mut Tx| {
+                shell.dispatch(LauncherEvent::SystemUsageUpdated(usage_records), tx);
+                shell.receive_applications(records, tx)
             });
-        if spawned.is_err() {
-            write_standard_error("cannot start the application scanner");
+        });
+        if let Err(error) = spawned {
+            write_standard_error(&format!("cannot start the application scanner: {error}"));
         }
         assert!(
             self.home_directory.starts_with('/'),

@@ -1,25 +1,39 @@
 # Contributing to Runecast
 
-Thank you for your interest in Runecast. This file gives the commands and the
-code standards for a change.
+This file gives the requirements, the check command and the code standards for a
+change.
 
 ## Requirements
 
 - A Mac with Apple silicon and macOS 13 or later.
-- Rust stable (edition 2024) with rustfmt and clippy:
-  `rustup component add rustfmt clippy`.
+- Rust from `rustup`. The repository pins the toolchain in `rust-toolchain.toml`,
+  and `rustup` installs it with rustfmt and clippy on the first `cargo` command.
 - Python 3.12 or later for the scripts in `scripts/` and `data_generation/`.
 - The Apple command line developer tools, which provide `codesign`.
 
-## Build, test and lint
+## Check a change
 
-Run these commands from the repository root. CI runs the same commands.
+Run this command from the repository root. CI runs the same command.
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- --deny warnings
-cargo test --workspace
+python3 scripts/check_repository.py
 ```
+
+The command runs these steps in order and prints PASS or FAIL for each step:
+
+| Step | Check |
+| --- | --- |
+| `rust-toolchain` | The active `rustc` is the version in `rust-toolchain.toml` |
+| `rune-pins` | Each Rune git dependency, `[patch]` entry and locked package uses one rev |
+| `rust-comments` | Rust source has no comments and no doc comments |
+| `python-syntax` | Every Python file in `scripts/` and `data_generation/` compiles |
+| `format` | `cargo fmt --all --check` |
+| `lint` | `cargo clippy --workspace --all-targets --locked -- --deny warnings --deny clippy::pedantic --allow clippy::missing_errors_doc --allow clippy::missing_panics_doc` |
+| `test` | `cargo test --workspace --locked` |
+
+Run one step with `--step`, for example `python3 scripts/check_repository.py --step test`.
+
+## Run and build
 
 Run the launcher from source with a separate data directory, so that a test
 run does not touch your installed copy:
@@ -48,7 +62,7 @@ Every script prints its usage with `--help`.
 | --- | --- |
 | `launcher_core/` | Functional core: catalog, ranking, calculator, clipboard, emoji, state |
 | `rune_launcher/` | The macOS application: the Rune views and the system services |
-| `scripts/` | Bundle, disk image, screenshot and launcher switch scripts |
+| `scripts/` | Check, bundle, disk image, screenshot and launcher switch scripts |
 | `data_generation/` | Generators of the emoji and symbol tables from Unicode data |
 | `docs/` | README images and the view states that produce them |
 
@@ -58,19 +72,18 @@ Every script prints its usage with `--help`.
   `rune_launcher/src/model` take values and return values; they do no file,
   process, clock or screen access. Put I/O in `rune_launcher/src/shell` and
   `src/main.rs`. `launcher_core` forbids `unsafe` code.
-- Clippy runs with `pedantic` at deny level. Fix a finding; do not add
-  `#[allow]` or `#[expect]`.
+- Fix a clippy finding; do not add `#[allow]` or `#[expect]`.
 - Keep each function at 70 lines or fewer and lines at 100 columns or fewer.
 - Assert arguments, return values and invariants. Aim for two assertions per
   function. Bound every loop.
 - Do not discard errors: no `.unwrap()` outside tests and no `let _ =`. Use
   `.expect("why")` only for an invariant.
-- Explain with names, types, assertions and tests rather than comments.
+- Explain with names, types, assertions and tests, not with comments.
 - Tests are deterministic: no wall clock, sleep, randomness, network or user
   input. Pass the clock or the seed in as a value.
 - Choose precise, plain names for files, functions and variables.
 - Write scripts in Python with the standard library only.
-- Do not add a dependency without discussion in an issue first.
+- Open an issue before you add a dependency.
 
 ## Signing
 
@@ -90,11 +103,7 @@ notarizes with the notarytool keychain profile (`RUNECAST_NOTARY_PROFILE`, the
 `notary_profile` key, or `runecast-notary`), and staples the result. Create the
 profile once with `xcrun notarytool store-credentials runecast-notary`.
 
-## Pull requests
-
-- Keep a pull request to one change, with tests for new behavior.
-- Make sure the three cargo commands above pass.
-- Add a line to `CHANGELOG.md` under an Unreleased heading.
+## License of contributions
 
 By contributing, you agree that your contribution is licensed under the MIT
 License of this repository.

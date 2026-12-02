@@ -153,7 +153,9 @@ pub fn is_plain_number(answer: &str) -> bool {
         answer.len() - digits.len() <= 1,
         "a number has one sign at most"
     );
-    assert!(!plain || !digits.is_empty(), "a plain number has digits");
+    if plain {
+        assert!(!digits.is_empty(), "a plain number has digits");
+    }
     plain
 }
 
@@ -216,7 +218,11 @@ pub fn calculation_presentation(expression: &str, answer: &str) -> CalculationPr
     };
     assert!(!presentation.answer_text.is_empty(), "the answer is shown");
     assert!(
-        !presentation.operation_label.is_empty() && !presentation.answer_label.is_empty(),
+        !presentation.operation_label.is_empty(),
+        "both chips have text"
+    );
+    assert!(
+        !presentation.answer_label.is_empty(),
         "both chips have text"
     );
     presentation

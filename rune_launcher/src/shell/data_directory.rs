@@ -105,6 +105,19 @@ pub fn write_standard_error(message: &str) {
     }
 }
 
+pub fn value_or_report<T>(result: std::io::Result<T>, operation: &str, path: &Path) -> Option<T> {
+    assert!(!operation.is_empty(), "a failed operation has a name");
+    match result {
+        Ok(value) => Some(value),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => {
+            assert!(!error.to_string().is_empty(), "an error has a description");
+            write_standard_error(&format!("{operation} {}: {error}", path.display()));
+            None
+        }
+    }
+}
+
 fn perform(operation: FileOperation) {
     match operation {
         FileOperation::Write { path, bytes } => {
@@ -170,10 +183,8 @@ impl DataDirectory {
     }
 
     pub fn file(&self, name: &str) -> PathBuf {
-        assert!(
-            !name.is_empty() && !name.contains('/'),
-            "a data file has a plain name"
-        );
+        assert!(!name.is_empty(), "a data file has a plain name");
+        assert!(!name.contains('/'), "a data file has a plain name");
         let path = self.root.join(name);
         assert!(
             path.starts_with(&self.root),

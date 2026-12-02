@@ -1,7 +1,9 @@
 use crate::shell::command_hotkey_registration::{
     COMMAND_HOTKEY_FIRST_IDENTIFIER, RegisteredCommandHotkey,
 };
-use crate::shell::data_directory::{DataDirectory, FAVORITES_FILE_NAME, write_standard_error};
+use crate::shell::data_directory::{
+    DataDirectory, FAVORITES_FILE_NAME, value_or_report, write_standard_error,
+};
 use crate::shell::event_log::{EventLog, record_event};
 use crate::shell::launcher_shell::LauncherShell;
 use crate::shell::login_item_registration::apply_login_item;
@@ -16,6 +18,7 @@ use rune_launcher::model::launch_options::{LaunchOptions, carbon_hotkey};
 use rune_launcher::model::launcher_settings::{
     AppearancePreference, LauncherSettings, SETTINGS_FILE_NAME, SettingsReading, read_settings,
 };
+use rune_launcher::model::setup_policy::hotkey_holder;
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -107,12 +110,11 @@ impl SettingsCoordinator {
 
 pub fn settings_signature(path: &Path) -> Option<SettingsFileSignature> {
     assert!(path.is_absolute(), "the settings path is absolute");
-    let metadata = std::fs::metadata(path).ok()?;
-    let modification_nanoseconds = metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|elapsed| elapsed.as_nanos());
+    let metadata = value_or_report(std::fs::metadata(path), "read the metadata of", path)?;
+    let modification_nanoseconds =
+        value_or_report(metadata.modified(), "read the modification time of", path)
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map(|elapsed| elapsed.as_nanos());
     let signature = SettingsFileSignature {
         modification_nanoseconds,
         byte_count: metadata.len(),
@@ -269,12 +271,10 @@ impl LauncherShell {
             write_standard_error(&line);
             record_event(&mut self.event_log, "settings_error", &line);
             self.settings.hotkey = self.register_hotkey_chord(&previous_chord);
+            let holder = hotkey_holder(self.hotkey_owner(chord).as_deref());
             present_alert(
                 &format!("The hotkey {chord} is not available"),
-                &format!(
-                    "The launcher keeps the hotkey {previous_chord}. Another application or \
-                     another launcher copy holds {chord}."
-                ),
+                &format!("The launcher keeps the hotkey {previous_chord}. {holder} holds {chord}."),
                 AlertSeverity::Warning,
             );
         }
@@ -285,6 +285,18 @@ impl LauncherShell {
                 .is_none_or(|hotkey| !hotkey.chord.is_empty()),
             "a registered hotkey has a chord"
         );
+    }
+
+    #[must_use]
+    pub fn hotkey_owner(&self, chord: &str) -> Option<String> {
+        assert!(!chord.is_empty(), "a hotkey has a chord");
+        let shortcut = chord.parse::<rune::Shortcut>().ok()?;
+        let owner = self.handle.shortcut_owner(&shortcut);
+        assert!(
+            owner.as_ref().is_none_or(|name| !name.contains('\n')),
+            "an owner name is one line"
+        );
+        owner
     }
 
     fn release_hotkey_chord(&mut self, chord: &str) {
@@ -303,7 +315,11 @@ impl LauncherShell {
         let registered = register_carbon_hotkey(carbon_chord, LAUNCHER_HOTKEY_IDENTIFIER);
         let detail = match &registered {
             Ok(_) => format!("chord={chord} status=registered"),
-            Err(message) => format!("chord={chord} status={message}"),
+            Err(message) => format!(
+                "chord={chord} status={message} owner={}",
+                self.hotkey_owner(chord)
+                    .unwrap_or_else(|| "unknown".to_owned())
+            ),
         };
         record_event(&mut self.event_log, "hotkey_registration", &detail);
         assert!(carbon_chord.key_code < 128, "the key code is a virtual key");

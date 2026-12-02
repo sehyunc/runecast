@@ -13,6 +13,7 @@ use rune_launcher::model::launch_options::{
 };
 use rune_launcher::model::panel_geometry::CORNER_RADIUS;
 use rune_launcher::model::reveal_gate::RevealEvent;
+use rune_launcher::model::setup_policy::hotkey_holder;
 use shell::clipboard_monitor::{ClipboardMonitor, watch_pasteboard};
 use shell::data_directory::{
     DataDirectory, FAVORITES_FILE_NAME, HISTORY_FILE_NAME, InstanceLock, USAGE_FILE_NAME,
@@ -24,7 +25,7 @@ use shell::launcher_shell::{
 };
 use shell::launcher_view::{PANEL_HEIGHT, PANEL_WIDTH, SYSTEM_FONT_FAMILY, launcher_view};
 use shell::offscreen_state_rendering::run_render_request;
-use shell::presentation_timers::{CaretBlinkClock, PresentationTimers, system_caret_blink_timing};
+use shell::presentation_timers::PresentationTimers;
 use shell::settings_coordinator::{SettingsCoordinator, read_settings_file, watch_settings_file};
 use shell::setup_services::setup_presentation_pending;
 use shell::system_services::{
@@ -98,10 +99,12 @@ fn open_data_directory(options: &LaunchOptions) -> DataDirectory {
         data_directory.root.is_absolute(),
         "the data directory is absolute"
     );
-    assert!(
-        options.data_directory.is_none() || data_directory.root.exists(),
-        "a named data directory exists"
-    );
+    if options.data_directory.is_some() {
+        assert!(
+            data_directory.root.exists(),
+            "a named data directory exists"
+        );
+    }
     data_directory
 }
 
@@ -166,10 +169,7 @@ fn create_shell(
         reveal_gate: presentation.gate,
         settings: SettingsCoordinator::new(options.clone(), reading.settings, signature, favorites),
         setup_presentation_pending,
-        presentation_timers: PresentationTimers {
-            caret: CaretBlinkClock::new(system_caret_blink_timing()),
-            ..PresentationTimers::default()
-        },
+        presentation_timers: PresentationTimers::default(),
     };
     assert!(!shell.state().panel_visible(), "the panel starts hidden");
     assert!(shell.edit.focused, "the field takes the keys when shown");
@@ -307,24 +307,52 @@ fn require_launch_hotkey(shell: &mut LauncherShell) {
     let message = format!("{PRODUCT_NAME} does not start: the hotkey {chord} cannot be registered");
     write_standard_error(&message);
     record_event(&mut shell.event_log, "hotkey_unavailable", &message);
+    let holder = hotkey_holder(shell.hotkey_owner(&chord).as_deref());
     present_alert(
         &format!("The hotkey {chord} is not available"),
-        "The launcher quits because no hotkey can open it. Another application or another \
-         launcher copy holds this hotkey. Choose another hotkey in the settings file.",
+        &format!(
+            "The launcher quits because no hotkey can open it. {holder} holds this hotkey. \
+             Choose another hotkey in the settings file."
+        ),
         AlertSeverity::Critical,
     );
     assert!(!chord.is_empty(), "a hotkey has a chord");
     std::process::exit(HOTKEY_UNAVAILABLE_EXIT_STATUS);
 }
 
+fn register_hotkeys_when_ready(
+    app: App<LauncherShell>,
+    handle: AppHandle<LauncherShell>,
+) -> App<LauncherShell> {
+    let mut requested = false;
+    app.on_ready(move |_window: &rune::WindowHandle| {
+        if requested {
+            return;
+        }
+        requested = true;
+        let hotkey_handle = handle.clone();
+        handle.update(move |shell: &mut LauncherShell, tx: &mut Tx| {
+            install_hotkey_action(shell, hotkey_handle);
+            shell.apply_settings(None, tx);
+            require_launch_hotkey(shell);
+            assert!(
+                shell.settings.hotkey.is_some(),
+                "the launch hotkey is registered"
+            );
+        });
+        assert!(requested, "the hotkeys register once");
+    })
+}
+
 fn run_launcher(options: LaunchOptions) {
+    rune::prewarm_gpu();
     let instance_lock = acquire_instance_lock(&options);
     let spec = AppSpec::<LauncherShell> {
         setup: Some(|shell, waker| shell.image_cache = Some(rune::ImageCache::new(waker))),
         min_size: Some((f32_of(PANEL_WIDTH.into()), f32_of(PANEL_HEIGHT.into()))),
         families: (SYSTEM_FONT_FAMILY, "ui-monospace"),
-        poll: Some(|shell: &mut LauncherShell, clock: f64, tx: &mut Tx| {
-            shell.poll_presentation_timers(clock, tx)
+        poll: Some(|shell: &mut LauncherShell, _clock: f64, tx: &mut Tx| {
+            shell.poll_presentation_timers(tx)
         }),
         ..AppSpec::new(
             PRODUCT_NAME,
@@ -351,14 +379,12 @@ fn run_launcher(options: LaunchOptions) {
         })
         .on_modifiers(|shell: &mut LauncherShell, mods, tx: &mut Tx| {
             shell.receive_modifiers(mods, tx);
-        });
-    let hotkey_handle = startup_handle.clone();
-    startup_handle.update(move |shell: &mut LauncherShell, tx: &mut Tx| {
-        shell.load_catalog(tx);
-        install_hotkey_action(shell, hotkey_handle);
-        shell.apply_settings(None, tx);
-        require_launch_hotkey(shell);
-    });
+        })
+        .on_reopen(
+            |shell: &mut LauncherShell, _has_visible_windows, tx: &mut Tx| shell.receive_reopen(tx),
+        );
+    let app = register_hotkeys_when_ready(app, startup_handle.clone());
+    startup_handle.update(|shell: &mut LauncherShell, _tx: &mut Tx| shell.scan_in_background());
     if !watch_settings_file(startup_handle.clone()) {
         write_standard_error("cannot start the settings watcher");
     }

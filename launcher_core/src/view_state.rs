@@ -232,10 +232,9 @@ impl SectionHeader {
             text.as_ref().is_none_or(|shown| !shown.is_empty()),
             "a count has digits"
         );
-        assert!(
-            !self.count_is_lower_bound || self.count.is_some(),
-            "only a count is a lower bound"
-        );
+        if self.count_is_lower_bound {
+            assert!(self.count.is_some(), "only a count is a lower bound");
+        }
         text
     }
 
@@ -325,10 +324,9 @@ fn entry_row(item: &CatalogItem, running_applications: &[String]) -> ViewRow {
     };
     assert!(!row.title.is_empty(), "an entry has a title");
     assert!(!row.accessory.is_empty(), "an entry has an accessory");
-    assert!(
-        !row.running || row.kind == RowKind::Application,
-        "only an application runs"
-    );
+    if row.running {
+        assert!(row.kind == RowKind::Application, "only an application runs");
+    }
     row
 }
 
@@ -711,14 +709,15 @@ fn action_key_caps(action: LauncherAction, hotkey_caps: &[String], recording: bo
             .shortcut()
             .map_or_else(Vec::new, ActionShortcut::key_caps),
     };
-    assert!(
-        !caps.is_empty()
-            || matches!(
+    if caps.is_empty() {
+        assert!(
+            matches!(
                 action,
                 LauncherAction::SetHotkey | LauncherAction::RemoveHotkey
             ),
-        "an action with a shortcut shows its keys"
-    );
+            "an action with a shortcut shows its keys"
+        );
+    }
     assert!(caps.len() <= 5, "a shortcut has few keys");
     caps
 }
@@ -763,18 +762,18 @@ fn action_panel_row(
         "an action row shows a system symbol"
     );
     assert!(!row.title.is_empty(), "an action row has a title");
-    assert!(
-        !row.key_caps.is_empty()
-            || matches!(
+    if row.key_caps.is_empty() {
+        assert!(
+            matches!(
                 item,
                 ActionPanelItem::Run(LauncherAction::SetHotkey | LauncherAction::RemoveHotkey)
             ),
-        "an action row shows its keys"
-    );
-    assert!(
-        !filtered || row.group == 0,
-        "a filtered action list is one group"
-    );
+            "an action row shows its keys"
+        );
+    }
+    if filtered {
+        assert!(row.group == 0, "a filtered action list is one group");
+    }
     row
 }
 

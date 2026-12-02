@@ -151,10 +151,8 @@ impl EventLog {
     }
 
     pub fn record(&mut self, event: &str, detail: &str) {
-        assert!(
-            !event.is_empty() && !event.contains('\t'),
-            "an event is one field"
-        );
+        assert!(!event.is_empty(), "an event is one field");
+        assert!(!event.contains('\t'), "an event is one field");
         let line = format!("{:.3}\t{event}\t{detail}", uptime_milliseconds()).replace('\n', " ");
         assert!(line.split('\t').count() >= 3, "a line has three fields");
         if let Some(file) = self.option_file.as_mut()

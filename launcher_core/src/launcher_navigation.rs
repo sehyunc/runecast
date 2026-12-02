@@ -113,8 +113,10 @@ pub fn hotkey_outcome(
 #[must_use]
 pub fn hides_on_resign_key(panel: PanelStatus) -> bool {
     let hides = panel.visible && !panel.key;
-    assert!(!hides || panel.visible, "only a visible panel hides");
-    assert!(!hides || !panel.key, "a key panel stays visible");
+    if hides {
+        assert!(panel.visible, "only a visible panel hides");
+        assert!(!panel.key, "a key panel stays visible");
+    }
     hides
 }
 
@@ -131,14 +133,13 @@ pub fn elapsed_at_least(since_seconds: Option<f64>, now_seconds: f64, interval: 
 #[must_use]
 pub fn resets_on_show(hidden_at_seconds: Option<f64>, now_seconds: f64) -> bool {
     let resets = elapsed_at_least(hidden_at_seconds, now_seconds, POP_TO_ROOT_SECONDS);
-    assert!(
-        !resets || hidden_at_seconds.is_some(),
-        "a reset needs a hide"
-    );
-    assert!(
-        !resets || hidden_at_seconds.is_some_and(|hidden| hidden <= now_seconds),
-        "a reset needs time to pass"
-    );
+    if resets {
+        assert!(hidden_at_seconds.is_some(), "a reset needs a hide");
+        assert!(
+            hidden_at_seconds.is_some_and(|hidden| hidden <= now_seconds),
+            "a reset needs time to pass"
+        );
+    }
     resets
 }
 

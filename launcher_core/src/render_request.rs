@@ -98,7 +98,9 @@ fn valid_state_name(name: &str) -> bool {
         && name
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || character == '_');
-    assert!(!valid || !name.contains('/'), "a name is no path");
+    if valid {
+        assert!(!name.contains('/'), "a name is no path");
+    }
     assert!(name.len() < usize::MAX, "a name is bounded");
     valid
 }

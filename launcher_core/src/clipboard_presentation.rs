@@ -14,6 +14,10 @@ pub const IMAGE_TYPE_TITLE: &str = "Image";
 pub const DIMENSION_DISPLAY_SEPARATOR: char = '\u{00D7}';
 pub const BYTES_PER_KILOBYTE: u64 = 1000;
 pub const BYTES_PER_MEGABYTE: u64 = 1_000_000;
+const _: () = assert!(
+    BYTES_PER_MEGABYTE == BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE,
+    "a megabyte is a thousand kilobytes"
+);
 pub const SHORT_MONTH_NAMES: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
@@ -122,10 +126,8 @@ pub fn clock_time(seconds: i64, utc_offset_seconds: i32) -> ClockTime {
         second: small_number(of_day % 60),
     };
     assert!(time.hour < 24, "an hour is below twenty-four");
-    assert!(
-        time.minute < 60 && time.second < 60,
-        "minutes and seconds are below sixty"
-    );
+    assert!(time.minute < 60, "minutes and seconds are below sixty");
+    assert!(time.second < 60, "minutes and seconds are below sixty");
     time
 }
 
@@ -220,11 +222,10 @@ pub fn payload_extension(kind: ContentKind) -> &'static str {
 #[must_use]
 pub fn is_image(kind: ContentKind) -> bool {
     let image = matches!(kind, ContentKind::Png | ContentKind::Jpeg);
-    assert!(!image || kind != ContentKind::Text, "text is not an image");
-    assert!(
-        !image || kind != ContentKind::Html,
-        "markup is not an image"
-    );
+    if image {
+        assert!(kind != ContentKind::Text, "text is not an image");
+        assert!(kind != ContentKind::Html, "markup is not an image");
+    }
     image
 }
 
@@ -245,10 +246,12 @@ pub fn list_title(entry: &HistoryEntry) -> String {
     } else {
         entry_title(entry)
     };
-    assert!(
-        !is_image(entry.kind) || !title.contains(LEGACY_IMAGE_DIMENSION_SEPARATOR),
-        "an image title uses a lowercase x"
-    );
+    if is_image(entry.kind) {
+        assert!(
+            !title.contains(LEGACY_IMAGE_DIMENSION_SEPARATOR),
+            "an image title uses a lowercase x"
+        );
+    }
     assert!(
         entry.kind != ContentKind::Html || title == UNTITLED_MARKUP_TITLE,
         "markup has a document title"

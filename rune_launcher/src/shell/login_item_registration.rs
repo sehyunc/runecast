@@ -1,10 +1,7 @@
-use crate::shell::data_directory::write_standard_error;
+use crate::shell::data_directory::{value_or_report, write_standard_error};
 use crate::shell::event_log::{EventLog, record_event};
 use launcher_core::setup_checklist::LoginItemState;
-use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, NSObject};
-use objc2::{MainThreadMarker, msg_send};
-use objc2_foundation::NSError;
+use rune::login_item::{self as system_login_item, LoginItemError};
 use rune_launcher::model::launcher_settings::{LauncherSettings, SettingsSource};
 use rune_launcher::model::login_item_policy::{
     LoginItemAction, LoginItemStatus, application_bundle_path, login_item_action,
@@ -15,30 +12,38 @@ use rune_launcher::model::setup_policy::login_item_state;
 pub const APPROVAL_INSTRUCTION: &str =
     "start_at_login: approve the launcher in System Settings > General > Login Items";
 
-#[link(name = "ServiceManagement", kind = "framework")]
-unsafe extern "C" {}
-
-fn main_application_service() -> Option<Retained<NSObject>> {
+fn observed_status() -> Option<LoginItemStatus> {
+    let status = match system_login_item::status() {
+        rune::LoginItemStatus::Enabled => Some(LoginItemStatus::Enabled),
+        rune::LoginItemStatus::Disabled => Some(LoginItemStatus::NotRegistered),
+        rune::LoginItemStatus::RequiresApproval => Some(LoginItemStatus::RequiresApproval),
+        rune::LoginItemStatus::NotFound => Some(LoginItemStatus::NotFound),
+        rune::LoginItemStatus::Unsupported => None,
+    };
     assert!(
-        MainThreadMarker::new().is_some(),
-        "ServiceManagement runs on the main thread"
+        status.is_none_or(|known| !known.name().is_empty()),
+        "a status has a name"
     );
-    let class = AnyClass::get(c"SMAppService")?;
-    assert_eq!(class.name(), c"SMAppService", "the class is the service");
-    let service: Option<Retained<NSObject>> = unsafe { msg_send![class, mainAppService] };
-    assert!(service.is_some() || class.name() == c"SMAppService");
-    service
+    assert!(
+        status != Some(LoginItemStatus::Enabled) || system_login_item::status().is_enabled(),
+        "an enabled status comes from the service"
+    );
+    status
 }
 
-fn service_status(service: &NSObject) -> LoginItemStatus {
-    let code: isize = unsafe { msg_send![service, status] };
-    let status = LoginItemStatus::from_service_code(code);
+fn error_description(error: &LoginItemError) -> String {
+    let description = match error {
+        LoginItemError::Invalid(why)
+        | LoginItemError::Unsupported(why)
+        | LoginItemError::Denied(why)
+        | LoginItemError::Failed(why) => why.replace('\n', " "),
+    };
+    assert!(!description.contains('\n'), "a description is one line");
     assert!(
-        code >= 0 || status == LoginItemStatus::NotFound,
-        "an unknown code is not found"
+        description.len() < usize::MAX,
+        "a description has a bounded length"
     );
-    assert!(!status.name().is_empty(), "a status has a name");
-    status
+    description
 }
 
 fn report(message: &str, event_log: &mut Option<EventLog>) {
@@ -48,32 +53,29 @@ fn report(message: &str, event_log: &mut Option<EventLog>) {
     record_event(event_log, "login_item_error", message);
 }
 
-fn perform(action: LoginItemAction, service: &NSObject, event_log: &mut Option<EventLog>) {
-    assert!(
-        MainThreadMarker::new().is_some(),
-        "ServiceManagement changes on the main thread"
-    );
-    let result: Result<(), Retained<NSError>> = match action {
+fn perform(action: LoginItemAction, event_log: &mut Option<EventLog>) {
+    assert!(!action.name().is_empty(), "an action has a name");
+    let result = match action {
         LoginItemAction::Nothing => return,
         LoginItemAction::AwaitApproval => {
             report(APPROVAL_INSTRUCTION, event_log);
             return;
         }
-        LoginItemAction::Register => unsafe { msg_send![service, registerAndReturnError: _] },
-        LoginItemAction::Unregister => unsafe { msg_send![service, unregisterAndReturnError: _] },
+        LoginItemAction::Register => system_login_item::enable(),
+        LoginItemAction::Unregister => system_login_item::disable(),
     };
     if let Err(error) = result {
-        let description = error.localizedDescription().to_string().replace('\n', " ");
         report(
             &format!(
-                "start_at_login: cannot {} the login item: {description}",
-                action.name()
+                "start_at_login: cannot {} the login item: {}",
+                action.name(),
+                error_description(&error)
             ),
             event_log,
         );
         return;
     }
-    let status = service_status(service);
+    let status = observed_status().unwrap_or(LoginItemStatus::NotFound);
     record_event(
         event_log,
         "login_item_changed",
@@ -112,11 +114,10 @@ pub fn apply_login_item(settings: &LauncherSettings, event_log: &mut Option<Even
         SettingsSource::File,
         "only a settings file manages the item"
     );
-    let Some(service) = main_application_service() else {
+    let Some(status) = observed_status() else {
         report("start_at_login: SMAppService is not available", event_log);
         return;
     };
-    let status = service_status(&service);
     let action = login_item_action(settings.starts_at_login, status);
     record_event(
         event_log,
@@ -128,18 +129,21 @@ pub fn apply_login_item(settings: &LauncherSettings, event_log: &mut Option<Even
             action.name()
         ),
     );
-    perform(action, &service, event_log);
+    perform(action, event_log);
 }
 
 pub fn observed_login_item() -> LoginItemState {
-    let bundle_path = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.to_str().map(application_bundle_path));
+    let bundle_path = value_or_report(
+        std::env::current_exe(),
+        "locate the executable",
+        std::path::Path::new("/"),
+    )
+    .and_then(|path| path.to_str().map(application_bundle_path));
     let bundle_managed = bundle_path
         .as_deref()
         .is_some_and(|path| manages_login_item(SettingsSource::File, path));
     let status = if bundle_managed {
-        main_application_service().map(|service| service_status(&service))
+        observed_status()
     } else {
         None
     };

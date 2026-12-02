@@ -21,14 +21,10 @@ fn identifier_is_valid(identifier: &str) -> bool {
         && !identifier.contains('\t')
         && !identifier.contains('\n')
         && !identifier.contains('\r');
-    assert!(
-        !valid || !identifier.is_empty(),
-        "a valid identifier has text"
-    );
-    assert!(
-        !valid || !identifier.contains('\n'),
-        "a valid identifier is one line"
-    );
+    if valid {
+        assert!(!identifier.is_empty(), "a valid identifier has text");
+        assert!(!identifier.contains('\n'), "a valid identifier is one line");
+    }
     valid
 }
 
@@ -59,10 +55,12 @@ impl UsageTable {
     pub fn is_empty(&self) -> bool {
         let empty = self.records.is_empty();
         assert_eq!(empty, self.len() == 0, "emptiness agrees with the count");
-        assert!(
-            !empty || self.records.keys().next().is_none(),
-            "an empty table has no key"
-        );
+        if empty {
+            assert!(
+                self.records.keys().next().is_none(),
+                "an empty table has no key"
+            );
+        }
         empty
     }
 

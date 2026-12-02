@@ -22,14 +22,13 @@ fn record_is_valid(record: &SystemUsageRecord) -> bool {
         && !record.identifier.contains('\n')
         && !record.identifier.contains('\t')
         && record.last_used_seconds > 0;
-    assert!(
-        !valid || !record.identifier.is_empty(),
-        "a valid record has an identifier"
-    );
-    assert!(
-        !valid || record.last_used_seconds > 0,
-        "a valid date is after 1970"
-    );
+    if valid {
+        assert!(
+            !record.identifier.is_empty(),
+            "a valid record has an identifier"
+        );
+        assert!(record.last_used_seconds > 0, "a valid date is after 1970");
+    }
     valid
 }
 
@@ -74,7 +73,9 @@ impl SystemUsagePrior {
     pub fn is_empty(&self) -> bool {
         let empty = self.records.is_empty();
         assert_eq!(empty, self.len() == 0, "emptiness agrees with the count");
-        assert!(!empty || self.records.keys().next().is_none(), "no key");
+        if empty {
+            assert!(self.records.keys().next().is_none(), "no key");
+        }
         empty
     }
 

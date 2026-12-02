@@ -166,7 +166,9 @@ impl SetupAction {
             action.is_none_or(|found| found.name() == name),
             "the name round trips"
         );
-        assert!(action.is_none() || name.is_ascii(), "a name is ASCII");
+        if action.is_some() {
+            assert!(name.is_ascii(), "a name is ASCII");
+        }
         action
     }
 }
@@ -207,14 +209,13 @@ pub fn setup_section_title(application_version: &str) -> String {
 #[must_use]
 pub fn spotlight_holds_chord(chord: &str, spotlight_entry_enabled: Option<bool>) -> bool {
     let holds = chord == SPOTLIGHT_CHORD && spotlight_entry_enabled.unwrap_or(true);
-    assert!(
-        !holds || chord == SPOTLIGHT_CHORD,
-        "Spotlight holds cmd+space only"
-    );
-    assert!(
-        !holds || spotlight_entry_enabled != Some(false),
-        "a disabled Spotlight shortcut holds nothing"
-    );
+    if holds {
+        assert!(chord == SPOTLIGHT_CHORD, "Spotlight holds cmd+space only");
+        assert!(
+            spotlight_entry_enabled != Some(false),
+            "a disabled Spotlight shortcut holds nothing"
+        );
+    }
     holds
 }
 
@@ -222,7 +223,9 @@ pub fn spotlight_holds_chord(chord: &str, spotlight_entry_enabled: Option<bool>)
 pub fn raycast_may_hold_chord(chord: &str, registered: bool, raycast_running: bool) -> bool {
     let shared = chord == SPOTLIGHT_CHORD || chord == RAYCAST_DEFAULT_CHORD;
     let conflict = raycast_running && (shared || !registered);
-    assert!(!conflict || raycast_running, "a conflict needs Raycast");
+    if conflict {
+        assert!(raycast_running, "a conflict needs Raycast");
+    }
     assert!(
         !conflict || shared || !registered,
         "a conflict needs a shared chord or a failed registration"
@@ -237,14 +240,10 @@ pub fn presents_setup_at_first_hotkey(
     default_data_directory: bool,
 ) -> bool {
     let presents = !accessibility_trusted && !presentation_recorded && default_data_directory;
-    assert!(
-        !presents || !accessibility_trusted,
-        "a trusted process needs no setup"
-    );
-    assert!(
-        !presents || !presentation_recorded,
-        "the setup view shows once"
-    );
+    if presents {
+        assert!(!accessibility_trusted, "a trusted process needs no setup");
+        assert!(!presentation_recorded, "the setup view shows once");
+    }
     presents
 }
 
@@ -405,10 +404,9 @@ fn hotkey_item(observation: &SetupObservation) -> SetupItem {
     };
     let result = item(SetupRequirement::Hotkey, satisfied, &detail, status, action);
     assert!(!chord.is_empty(), "a hotkey has a chord");
-    assert!(
-        !result.satisfied || observation.hotkey.registered,
-        "a met hotkey is registered"
-    );
+    if result.satisfied {
+        assert!(observation.hotkey.registered, "a met hotkey is registered");
+    }
     result
 }
 

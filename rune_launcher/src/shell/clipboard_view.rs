@@ -12,6 +12,7 @@ use rune::tok::{Family, TextStyle};
 use rune::{
     Color, El, Icon, Image, ScrollSpec, Spring, SurfaceFit, Tx, col, el, row, spacer, text,
 };
+use rune_launcher::model::list_accessibility::{LISTBOX_ROLE, OPTION_ROLE, clipboard_option_key};
 use rune_launcher::model::panel_geometry::centered_image_frame;
 
 pub const CLIPBOARD_SPLIT_X: f32 = 284.0;
@@ -177,7 +178,9 @@ fn clipboard_row(
 ) -> El {
     let selected = shell.view_state.selection == Some(row_index);
     let element = row()
-        .role("button")
+        .key(clipboard_option_key(row_index))
+        .role(OPTION_ROLE)
+        .focus_selected(selected)
         .label(item.title.clone())
         .w_full()
         .h(ROW_HEIGHT)
@@ -216,6 +219,8 @@ fn clipboard_list(shell: &LauncherShell, palette: &PanelPalette) -> El {
     let projection = &shell.view_state;
     let mut list = col()
         .key("clipboard_list")
+        .role(LISTBOX_ROLE)
+        .label("Clipboard history")
         .w_full()
         .px(8.0)
         .pb(FOOTER_CLEARANCE);
@@ -484,10 +489,8 @@ pub fn clipboard_fade_width(shell: &LauncherShell) -> f32 {
 
 fn clipboard_divider(palette: &PanelPalette) -> El {
     let fade_stop = DIVIDER_FADE_TOP / DIVIDER_FADE_BOTTOM;
-    assert!(
-        fade_stop > 0.0 && fade_stop < 1.0,
-        "the fade starts below the band"
-    );
+    assert!(fade_stop > 0.0, "the fade starts below the band");
+    assert!(fade_stop < 1.0, "the fade starts below the band");
     assert!(palette.divider.a > 0.0, "the divider is visible");
     col()
         .w(1.0)

@@ -40,10 +40,9 @@ impl RevealGate {
             open || self.generation > 0,
             "a closed gate belongs to a counted show"
         );
-        assert!(
-            !matches!(self.phase, RevealPhase::AwaitingPresentedFrame { .. }) || !open,
-            "an awaited frame keeps the gate closed"
-        );
+        if matches!(self.phase, RevealPhase::AwaitingPresentedFrame { .. }) {
+            assert!(!open, "an awaited frame keeps the gate closed");
+        }
         open
     }
 

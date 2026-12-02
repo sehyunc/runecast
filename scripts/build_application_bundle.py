@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,23 @@ APPLE_EVENTS_USAGE = (
     "launchers."
 )
 SIGNING_CHOICES = ("development", "distribution", "ad-hoc")
+PROGRAM_TIMEOUT_SECONDS = 3600
+NOTICE_FILE_NAMES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
+RELEASE_VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+TEAM_IDENTIFIER_PATTERN = re.compile(r"^[A-Z0-9]{10}$")
+REQUIRED_PROPERTY_KEYS = (
+    "CFBundleIdentifier",
+    "CFBundleExecutable",
+    "CFBundleName",
+    "CFBundleDisplayName",
+    "CFBundlePackageType",
+    "CFBundleShortVersionString",
+    "CFBundleVersion",
+    "LSMinimumSystemVersion",
+    "LSUIElement",
+    "NSPrincipalClass",
+    "NSAppleEventsUsageDescription",
+)
 HELP_DESCRIPTION = "Build Runecast as an arm64 release bundle and sign it."
 HELP_EPILOG = f"""\
 steps:
@@ -46,11 +64,17 @@ steps:
      no x86_64 slice: macOS 28 drops Intel Macs and Rosetta, and an x86_64 slice that
      runs under Rosetta makes macOS show an App Update Required alert
   3. copy the executable (renamed {EXECUTABLE_NAME}) into the bundle
-  4. write Info.plist: CFBundleShortVersionString is the version of Cargo.toml,
-     CFBundleVersion is `git rev-list --count HEAD`, LSMinimumSystemVersion is
-     {MINIMUM_SYSTEM_VERSION} (the Metal floor of Rune and the floor of SMAppService)
+  4. write Info.plist: CFBundleShortVersionString is the three integers of the Cargo.toml
+     version (0.1.0 of 0.1.0-beta.1; the beta label stays in the disk image name and the
+     in-app version text), CFBundleVersion is `git rev-list --count HEAD`,
+     LSMinimumSystemVersion is {MINIMUM_SYSTEM_VERSION} (the Metal floor of Rune and the floor
+     of SMAppService); copy {" and ".join(NOTICE_FILE_NAMES)} from the repository root into
+     Contents/Resources when they exist
   5. codesign --force --options runtime with the Apple Events entitlement, then
-     codesign --verify --strict, and print the designated requirement
+     codesign --verify --strict
+  6. validate the signed bundle: every required Info.plist key, LSUIElement true, the
+     release version, a team identifier and a designated requirement on the bundle
+     identifier for a certificate signature; print the team and the requirement
 
 signing (--signing):
   development   the environment variable RUNECAST_SIGNING_IDENTITY, else the key identity
@@ -71,11 +95,21 @@ It prints the bundle path on the last line. It never starts the launcher.
 """
 
 
-def run_program(arguments: list[str], environment: dict[str, str] | None = None) -> str:
+def run_program(
+    arguments: list[str],
+    environment: dict[str, str] | None = None,
+    timeout_seconds: int = PROGRAM_TIMEOUT_SECONDS,
+) -> str:
     assert arguments, "a program call has arguments"
     assert all(argument for argument in arguments), "no argument is empty"
+    assert timeout_seconds > 0, "a program call has a finite time limit"
     completed = subprocess.run(
-        arguments, check=False, capture_output=True, text=True, env=environment
+        arguments,
+        check=False,
+        capture_output=True,
+        text=True,
+        env=environment,
+        timeout=timeout_seconds,
     )
     if completed.returncode != 0:
         command = " ".join(arguments)
@@ -136,6 +170,16 @@ def package_version() -> str:
     return version
 
 
+def release_version(version: str) -> str:
+    release = version.split("-", 1)[0].split("+", 1)[0]
+    if not RELEASE_VERSION_PATTERN.match(release):
+        message = f"the version {version} does not start with three integers"
+        raise RuntimeError(message)
+    assert "-" not in release, "a release version has no label"
+    assert version.startswith(release), "the release leads the version"
+    return release
+
+
 def build_number() -> str:
     output = run_program(["git", "-C", str(REPOSITORY_DIRECTORY), "rev-list", "--count", "HEAD"])
     number = output.strip()
@@ -167,7 +211,15 @@ def build_executable(build: str) -> Path:
     environment = dict(os.environ)
     environment["MACOSX_DEPLOYMENT_TARGET"] = MINIMUM_SYSTEM_VERSION
     environment["RUNECAST_BUILD_NUMBER"] = build
-    arguments = ["cargo", "build", "--release", "--quiet", "--manifest-path", str(MANIFEST)]
+    arguments = [
+        "cargo",
+        "build",
+        "--release",
+        "--locked",
+        "--quiet",
+        "--manifest-path",
+        str(MANIFEST),
+    ]
     run_program([*arguments, "--target", TARGET_TRIPLE], environment)
     executable = cargo_target_directory() / TARGET_TRIPLE / "release" / CRATE_EXECUTABLE_NAME
     if not executable.is_file():
@@ -185,7 +237,7 @@ def property_list(version: str, build: str) -> dict[str, object]:
     values = cast("dict[str, object]", loaded)
     assert all(isinstance(key, str) for key in values), "the keys are strings"
     values["CFBundleIdentifier"] = BUNDLE_IDENTIFIER
-    values["CFBundleShortVersionString"] = version
+    values["CFBundleShortVersionString"] = release_version(version)
     values["CFBundleVersion"] = build
     values["LSMinimumSystemVersion"] = MINIMUM_SYSTEM_VERSION
     values["NSAppleEventsUsageDescription"] = APPLE_EVENTS_USAGE
@@ -236,6 +288,73 @@ def sign_bundle(bundle: Path, identity: str, *, timestamp: bool) -> str:
     return requirement
 
 
+def copy_notices(resources: Path) -> list[str]:
+    assert resources.is_dir(), "the resources directory exists"
+    copied: list[str] = []
+    for name in NOTICE_FILE_NAMES:
+        source = REPOSITORY_DIRECTORY / name
+        if source.is_file():
+            shutil.copy2(source, resources / name)
+            copied.append(name)
+    assert all((resources / name).is_file() for name in copied), "each notice is copied"
+    return copied
+
+
+def signature_details(bundle: Path) -> dict[str, str]:
+    assert bundle.suffix == ".app", "a bundle is signed"
+    output = run_program(["codesign", "--display", "--verbose=2", str(bundle)])
+    details = {
+        key: value
+        for key, _, value in (line.partition("=") for line in output.splitlines())
+        if value
+    }
+    assert "Identifier" in details, "codesign names the identifier"
+    return details
+
+
+def validate_property_list(contents: Path) -> None:
+    with (contents / "Info.plist").open("rb") as source:
+        loaded: object = plistlib.load(source)
+    assert isinstance(loaded, dict)
+    values = cast("dict[str, object]", loaded)
+    missing = [key for key in REQUIRED_PROPERTY_KEYS if key not in values]
+    if missing:
+        message = f"Info.plist lacks {', '.join(missing)}"
+        raise RuntimeError(message)
+    if values["LSUIElement"] is not True:
+        message = "Info.plist must set LSUIElement to true: Runecast has no Dock icon"
+        raise RuntimeError(message)
+    short_version = str(values["CFBundleShortVersionString"])
+    if not RELEASE_VERSION_PATTERN.match(short_version):
+        message = f"CFBundleShortVersionString {short_version} is not three integers"
+        raise RuntimeError(message)
+    if not str(values["CFBundleVersion"]).isdigit():
+        message = f"CFBundleVersion {values['CFBundleVersion']} is not a build number"
+        raise RuntimeError(message)
+    assert values["CFBundleIdentifier"] == BUNDLE_IDENTIFIER, "the identifier is the product"
+    assert values["CFBundlePackageType"] == "APPL", "the bundle is an application"
+
+
+def validate_signature(bundle: Path, identity: str, requirement: str) -> str:
+    details = signature_details(bundle)
+    if details.get("Identifier") != BUNDLE_IDENTIFIER:
+        message = f"the signature identifier is {details.get('Identifier')}"
+        raise RuntimeError(message)
+    team = details.get("TeamIdentifier", "not set")
+    if identity == AD_HOC_IDENTITY:
+        assert "cdhash" in requirement or "(none)" in requirement, "ad hoc pins the hash"
+        return "none (ad hoc)"
+    if not TEAM_IDENTIFIER_PATTERN.match(team):
+        message = f"the signature has no team identifier: {team}"
+        raise RuntimeError(message)
+    expected = f'identifier "{BUNDLE_IDENTIFIER}" and anchor apple generic'
+    if not requirement.startswith(f"designated => {expected}"):
+        message = f"the designated requirement is not on {BUNDLE_IDENTIFIER}: {requirement}"
+        raise RuntimeError(message)
+    assert TEAM_IDENTIFIER_PATTERN.match(team), "a certificate signature has a team"
+    return team
+
+
 def assemble_bundle(executable: Path, version: str, build: str) -> Path:
     assert executable.is_file(), "the executable exists"
     contents = BUNDLE / "Contents"
@@ -248,6 +367,7 @@ def assemble_bundle(executable: Path, version: str, build: str) -> Path:
     shutil.copy2(executable, bundled_executable)
     with (contents / "Info.plist").open("wb") as target:
         plistlib.dump(property_list(version, build), target)
+    copy_notices(contents / "Resources")
     assert bundled_executable.is_file(), "the bundle has its executable"
     assert (contents / "Info.plist").is_file(), "the bundle has its property list"
     return BUNDLE
@@ -260,8 +380,10 @@ def build_signed_bundle(signing: str) -> tuple[Path, str, str]:
     build = build_number()
     bundle = assemble_bundle(build_executable(build), version, build)
     requirement = sign_bundle(bundle, identity, timestamp=signing == "distribution")
+    validate_property_list(bundle / "Contents")
+    team = validate_signature(bundle, identity, requirement)
     assert bundle.is_dir(), "the bundle is a directory"
-    return bundle, f"{version} ({build})", requirement
+    return bundle, f"{version} ({build}) team {team}", requirement
 
 
 def main() -> int:
